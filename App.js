@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   StyleSheet, Text, View, TouchableOpacity, ScrollView, Image, Modal, SafeAreaView,
-  StatusBar, Dimensions, Platform, TextInput, Animated, LogBox, AppState,
+  StatusBar, Dimensions, Platform, TextInput, Animated, LogBox, AppState, Keyboard,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  Sun, Compass, Briefcase, Pill, MapPin, Check, ShoppingBag, User, Settings, X,
-  ArrowLeft, Sparkles, AlertTriangle, Home, Plus,
+  Compass, Briefcase, Pill, MapPin, Check, ShoppingBag, User, Settings, X,
+  ArrowLeft, Sparkles, AlertTriangle, Home, Plus, Search, ChevronRight,
 } from 'lucide-react-native';
 import { SPORTS } from './src/data';
 import { PHOTOS } from './src/photos';
@@ -19,12 +19,15 @@ import Scene from './src/scene';
 LogBox.ignoreAllLogs(true); // geliştirme uyarı çubukları sunumda görünmesin (APK'da zaten yok)
 const { width, height } = Dimensions.get('window');
 const KEY = 'geargrid:v5';
-const DIMS = { home: 0.4, equipment: 0.35, weather: 0.2 }; // sayfaya göre karartma (0 = foto olduğu gibi). Geçişten sonra da kalır.
+const DIMS = { home: 0.4, equipment: 0.35 }; // sayfaya göre karartma (0 = foto olduğu gibi). Geçişten sonra da kalır.
 const BLOODS = ['A Rh+', 'A Rh-', 'B Rh+', 'B Rh-', 'AB Rh+', 'AB Rh-', '0 Rh+', '0 Rh-'];
 const LVL = { d: ['#ef4444', 'Tehlikeli'], w: ['#f59e0b', 'Dikkat'], i: ['#38bdf8', 'Bilgi'], n: ['#10b981', 'Tanındı'], u: ['#64748b', 'Tanınmadı'] };
 const VC = { ok: '#10b981', warn: '#f59e0b', bad: '#ef4444' };
-const METRIC = { feels: ['🥶', 'Hissedilen', (p) => `${p.feels}°C`], temp: ['🌡️', 'Sıcaklık', (p) => `${p.temp}°C`], rain: ['🌧️', 'Yağış ihtimali', (p) => `%${p.rain}`], wind: ['💨', 'Rüzgar', (p) => `${p.wind} km/s`],
-  gust: ['🌬️', 'Hamle', (p) => `${p.gust} km/s`], humidity: ['💧', 'Nem', (p) => `%${p.humidity}`] };
+const VICON = { ok: '✓', warn: '⚠', bad: '✕' };
+// Ana sayfadaki hava kutucukları. Seçili spor için önemli olanlar (FOCUS) sporun renginde çerçeveyle öne çıkar.
+const METRIC = { feels: ['🥶', 'Hissedilen', (p) => `${p.feels}°C`], rain: ['🌧️', 'Yağış', (p) => `%${p.rain}`], wind: ['💨', 'Rüzgar', (p) => `${p.wind} km/s`],
+  gust: ['🌬️', 'Hamle', (p) => `${p.gust} km/s`], humidity: ['💧', 'Nem', (p) => `%${p.humidity}`], mm: ['☔', 'Miktar', (p) => `${p.mm} mm`] };
+const STATS = ['feels', 'rain', 'wind', 'gust', 'humidity', 'mm'];
 const FOCUS = { camping: ['feels', 'rain'], 'ultra-trail': ['feels', 'humidity'], paragliding: ['wind', 'gust'], 'rock-climbing': ['rain', 'feels'] };
 const DEFAULT_WEATHER = { temp: 15, rain: 0, wind: 0, snow: false };
 const kg = (g) => (g / 1000).toFixed(2);
@@ -87,7 +90,7 @@ function GearItem({ item, isPacked, onPress }) {
 
 export default function App() {
   const [loaded, setLoaded] = useState(false);
-  const [tab, setTab] = useState('home'); // 'home' | 'equipment' | 'weather'
+  const [tab, setTab] = useState('home'); // 'home' | 'equipment'
   const [sportId, setSportId] = useState(null);
   const [bg, setBg] = useState(() => randomBg(null));
   const [place, setPlace] = useState('Babadağ'); // hava durumu için TEK konum
@@ -121,8 +124,8 @@ export default function App() {
       .finally(() => { if (live) setWLoading(false); });
     return () => { live = false; };
   }, [place, wTick]);
-  useEffect(() => { // Hava sekmesi açılınca veri 10 dk'dan eskiyse yenile
-    if (tab === 'weather' && wRef.current && wRef.current.fetchedAt && Date.now() - wRef.current.fetchedAt > 10 * 60 * 1000) setWTick((n) => n + 1);
+  useEffect(() => { // Ana sayfaya dönülünce hava verisi 10 dk'dan eskiyse yenile
+    if (tab === 'home' && wRef.current && wRef.current.fetchedAt && Date.now() - wRef.current.fetchedAt > 10 * 60 * 1000) setWTick((n) => n + 1);
   }, [tab]);
   useEffect(() => { // Uygulama arka plandan dönünce de aynı kontrol
     const sub = AppState.addEventListener('change', (st) => {
@@ -130,7 +133,7 @@ export default function App() {
     });
     return () => sub.remove();
   }, []);
-  const submitPlace = () => { const v = placeDraft.trim(); if (!v) return; if (v === place) setWTick((n) => n + 1); else setPlace(v); };
+  const submitPlace = () => { Keyboard.dismiss(); const v = placeDraft.trim(); if (!v) return; if (v === place) setWTick((n) => n + 1); else setPlace(v); };
   const pickPlace = (c) => { setPlaceDraft(c); if (c === place) setWTick((n) => n + 1); else setPlace(c); };
 
   const sport = SPORTS.find((x) => x.id === sportId);
@@ -146,7 +149,7 @@ export default function App() {
   const advice = sport ? weightAdvice(sport, st.weight) : null;
 
   const fade = (v) => Animated.timing(dim, { toValue: v, duration: 300, useNativeDriver: true }).start();
-  const goTab = (id) => { clearTimeout(timer.current); fade(DIMS[id]); setTab(id); };
+  const goTab = (id) => { clearTimeout(timer.current); fade(DIMS[id]); setTab(id); scrollRef.current && scrollRef.current.scrollTo({ y: 0, animated: false }); };
   // TEK otomatik geçiş: spora basınca yeni arka plan, ~1 sn sonra Ekipman sayfası
   const pickSport = (id) => {
     clearTimeout(timer.current); setSportId(id); setBg(randomBg(id)); fade(0.12);
@@ -158,8 +161,8 @@ export default function App() {
     setProfile((p) => ({ ...p, conds: [...p.conds, v] })); setNewCond('');
   };
 
-  const focus = FOCUS[sportId] || ['temp', 'rain'];
-  const small = ['temp', 'feels', 'wind', 'gust', 'humidity'].filter((m) => !focus.includes(m));
+  const focus = FOCUS[sportId] || [];
+  const sportVerdict = sport && weather ? verdict(sportId, weather) : null;
 
   return (
     <View style={{ flex: 1, backgroundColor: '#020617' }}>
@@ -186,12 +189,12 @@ export default function App() {
       {/* MODE NAVIGATION TABS */}
       <View style={s.tabContainer}>
         <View style={s.tabGroup}>
-          {[['home', 'Ana', Home], ['equipment', 'Ekipman', Briefcase], ['weather', 'Hava', Sun]].map(([id, label, Icon]) => {
-            const on = tab === id; const w = id === 'weather';
+          {[['home', 'Ana', Home], ['equipment', 'Ekipman', Briefcase]].map(([id, label, Icon]) => {
+            const on = tab === id;
             return (
-              <TouchableOpacity key={id} style={[s.tabBtn, on && (w ? s.activeTabBtnWeather : s.activeTabBtn)]} onPress={() => goTab(id)}>
-                <Icon size={14} color={on ? (w ? '#020617' : '#ffffff') : '#94a3b8'} />
-                <Text style={[s.tabText, on && (w ? s.activeTabTextWeather : s.activeTabText)]}>{label}</Text>
+              <TouchableOpacity key={id} style={[s.tabBtn, on && s.activeTabBtn]} onPress={() => goTab(id)}>
+                <Icon size={14} color={on ? '#ffffff' : '#94a3b8'} />
+                <Text style={[s.tabText, on && s.activeTabText]}>{label}</Text>
               </TouchableOpacity>
             );
           })}
@@ -205,17 +208,63 @@ export default function App() {
       </View>
 
       <ScrollView ref={scrollRef} contentContainerStyle={s.scrollContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        {/* ANA SAYFA */}
+        {/* ANA SAYFA: 1) konum + hava  2) spor seçimi */}
         {tab === 'home' && (
-          <View>
-            <View style={s.weatherSummaryCard}>
-              <Text style={s.weatherSummaryTitle}>{weather ? weather.place : place}</Text>
-              <Text style={s.weatherDetailText}>{wIcon(worst)} Öğlen 12:00 · {worst.temp}°C · 🌧️ %{worst.rain} · 💨 {worst.wind} km/s</Text>
-              <Text style={s.gearItemSpec}>Seçili konumun bugün öğlen 12:00 hava durumu. Konumu Hava sekmesinden değiştirebilirsin.</Text>
+          <View style={s.gearContainer}>
+            <View style={s.cardBox}>
+              <View style={s.cardHeader}>
+                <MapPin size={16} color="#38bdf8" />
+                <Text style={[s.cardTitle, { flex: 1 }]} numberOfLines={1}>{weather ? weather.place : place}</Text>
+                {wLoading && weather && <Text style={s.hintText}>yenileniyor...</Text>}
+                {!wLoading && weather && weather.source === 'live' && <Text style={s.hintText}>güncelleme {weather.updated}</Text>}
+              </View>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <TextInput style={[s.condInput, s.placeInput]} value={placeDraft} onChangeText={setPlaceDraft} onSubmitEditing={submitPlace}
+                  returnKeyType="search" placeholder="Konum ara: Uludağ, Kaş, Fethiye..." placeholderTextColor="#64748b" />
+                <TouchableOpacity style={s.searchBtn} onPress={submitPlace}><Search size={18} color="#020617" /></TouchableOpacity>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 6 }}>
+                {CITIES.map((c) => (
+                  <TouchableOpacity key={c} style={[s.cityBtn, place === c && s.cityBtnOn]} onPress={() => pickPlace(c)}>
+                    <Text style={[s.cityText, place === c && s.cityTextOn]}>{c}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+              {!!wError && <Text style={[s.alertDesc, { color: '#f59e0b' }]}>⚠️ {wError}</Text>}
+              {!weather ? (
+                <Text style={s.weatherDetailText}>{wLoading ? '⏳ Hava durumu getiriliyor...' : 'Hava durumu alınamadı.'}</Text>
+              ) : (
+                <View style={s.nowBox}>
+                  <View style={s.nowRow}>
+                    <Text style={s.nowIcon}>{wIcon(weather)}</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.nowTemp}>{weather.temp}°C</Text>
+                      <Text style={s.gearItemSpec}>Bugün öğlen 12:00 tahmini{weather.snow ? ' · kar bekleniyor' : ''}</Text>
+                    </View>
+                  </View>
+                  <View style={s.statGrid}>
+                    {STATS.map((m) => (
+                      <View key={m} style={[s.statTile, focus.includes(m) && { borderColor: sport.themeColor }]}>
+                        <Text style={s.statLabel}>{METRIC[m][0]} {METRIC[m][1]}</Text>
+                        <Text style={s.statVal}>{METRIC[m][2](weather)}</Text>
+                      </View>
+                    ))}
+                  </View>
+                  {sportVerdict && (
+                    <View style={[s.verdict, { backgroundColor: VC[sportVerdict.level] + '33', borderColor: VC[sportVerdict.level] }]}>
+                      <Text style={s.verdictText}>{sport.icon} {VICON[sportVerdict.level]} {sportVerdict.text}</Text>
+                    </View>
+                  )}
+                </View>
+              )}
+              {weather && weather.offline && (
+                <Text style={[s.alertDesc, { color: '#f59e0b' }]}>⚠️ İnternet yok: değerler SİMÜLEDİR, gerçek hava durumu değildir. Bağlanınca 🔍 ile yenile.</Text>
+              )}
             </View>
-            <View style={[s.sectionHeader, { marginTop: 14 }]}>
+
+            <View style={[s.sectionHeader, { marginBottom: 0 }]}>
               <Compass size={14} color="#d97706" />
-              <Text style={s.sectionTitle}>AKTİVİTE / SPOR SEÇİNİZ</Text>
+              <Text style={[s.sectionTitle, { flex: 1, marginLeft: 6 }]}>AKTİVİTE / SPOR SEÇ</Text>
               {sportId && (
                 <TouchableOpacity style={s.resetBtn} onPress={() => { clearTimeout(timer.current); setSportId(null); }}>
                   <ArrowLeft size={12} color="#38bdf8" /><Text style={s.resetBtnText}>Sıfırla</Text>
@@ -225,20 +274,23 @@ export default function App() {
             <View style={s.sportsGrid}>
               {SPORTS.map((x) => {
                 const sel = x.id === sportId;
+                const v = weather ? verdict(x.id, weather) : null;
                 return (
                   <TouchableOpacity key={x.id} onPress={() => pickSport(x.id)}
-                    style={[s.sportCard, sel && { borderColor: x.themeColor, borderWidth: 2, backgroundColor: 'rgba(15, 23, 42, 0.9)' }, sportId && !sel && { opacity: 0.35 }]}>
+                    style={[s.sportCard, sel && { borderColor: x.themeColor, borderWidth: 2, backgroundColor: 'rgba(15, 23, 42, 0.9)' }, sportId && !sel && { opacity: 0.45 }]}>
                     <View style={s.sportCardHeader}><Text style={s.sportIcon}>{x.icon}</Text><Text style={s.sportCategory}>{x.category}</Text></View>
                     <Text style={s.sportName}>{x.name}</Text>
+                    {v && <Text style={[s.sportVerdict, { color: VC[v.level] }]} numberOfLines={2}>{VICON[v.level]} {v.text}</Text>}
                   </TouchableOpacity>
                 );
               })}
             </View>
-            <View style={s.infoCard}>
-              <Sparkles size={24} color="#f59e0b" />
-              <Text style={s.infoTitle}>Bir spora dokun, ekipman sayfası açılsın</Text>
-              <Text style={s.infoDesc}>Seçimden yaklaşık 1 saniye sonra seçili konumun hava koşullarına göre hazırlanan zorunlu ekipman listesi açılır.</Text>
-            </View>
+            {!sportId && (
+              <View style={s.hintRow}>
+                <Sparkles size={14} color="#f59e0b" />
+                <Text style={[s.infoDesc, { flex: 1, textAlign: 'left', marginTop: 0 }]}>Konumu seç, sonra spora dokun: o yerin havasına göre ekipman listen hazırlanır.</Text>
+              </View>
+            )}
           </View>
         )}
 
@@ -251,6 +303,18 @@ export default function App() {
           </View>
         ) : (
           <View style={s.gearContainer}>
+            <TouchableOpacity style={s.wStrip} onPress={() => goTab('home')}>
+              <MapPin size={14} color="#38bdf8" />
+              <View style={{ flex: 1 }}>
+                <Text style={s.weatherDetailText} numberOfLines={1}>
+                  {weather ? `${weather.place} · ${wIcon(weather)} ${weather.temp}°C · 🌧️ %${weather.rain} · 💨 ${weather.wind} km/s${weather.offline ? ' (simüle)' : ''}`
+                    : (wLoading ? '⏳ Hava durumu getiriliyor...' : place)}
+                </Text>
+                {sportVerdict && <Text style={[s.gearItemSpec, { color: VC[sportVerdict.level], fontWeight: '700' }]}>{VICON[sportVerdict.level]} {sportVerdict.text}</Text>}
+              </View>
+              <Text style={s.resetBtnText}>Değiştir</Text>
+              <ChevronRight size={14} color="#38bdf8" />
+            </TouchableOpacity>
             {!healthDone && (
               <View style={s.promptCard}>
                 <Text style={s.promptTitle}>Sağlık durumunu doldurdun mu?</Text>
@@ -274,7 +338,7 @@ export default function App() {
               <View style={s.alertCard}>
                 <AlertTriangle size={16} color="#f59e0b" />
                 <View style={{ flex: 1 }}>
-                  <Text style={s.alertTitle}>Hava Durumu Otomasyonu (Simüle)</Text>
+                  <Text style={s.alertTitle}>{weather && weather.offline ? 'Hava Durumu Otomasyonu (Simüle)' : 'Hava Durumu Otomasyonu'}</Text>
                   {autoAlerts.map((a, i) => <Text key={i} style={s.alertDesc}>• {a}</Text>)}
                 </View>
               </View>
@@ -320,63 +384,6 @@ export default function App() {
           </View>
         ))}
 
-        {/* HAVA */}
-        {tab === 'weather' && (
-          <View style={s.gearContainer}>
-            <View style={s.cardBox}>
-              <View style={s.cardHeader}><MapPin size={16} color="#0284c7" /><Text style={s.cardTitle}>Konum Hava Durumu</Text></View>
-              <Text style={s.smallTitle}>Konum</Text>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <TextInput style={[s.condInput, { flex: 1 }]} value={placeDraft} onChangeText={setPlaceDraft} onSubmitEditing={submitPlace}
-                  returnKeyType="search" placeholder="Örn. Uludağ, Fethiye, Kaş" placeholderTextColor="#64748b" />
-                <TouchableOpacity style={s.searchBtn} onPress={submitPlace}><Text style={s.searchBtnText}>Ara</Text></TouchableOpacity>
-              </View>
-              <Text style={s.smallTitle}>Hızlı seçim</Text>
-              <View style={s.cityGrid}>{CITIES.map((c) => (
-                <TouchableOpacity key={c} style={[s.cityBtn, place === c && s.cityBtnOn]} onPress={() => pickPlace(c)}><Text style={[s.cityText, place === c && s.cityTextOn]}>{c}</Text></TouchableOpacity>))}</View>
-              <Text style={s.gearItemSpec}>{sport ? `${sport.icon} ${sport.name} için gösteriliyor.` : 'Ana sayfadan spor seçersen değerler o spora göre öne çıkar.'}</Text>
-            </View>
-            {wLoading && <Text style={s.gearItemSpec}>⏳ Hava durumu getiriliyor...</Text>}
-            {!!wError && <View style={s.alertCard}><Text style={[s.alertDesc, { color: '#f59e0b' }]}>⚠️ {wError}</Text></View>}
-            {weather && weather.offline && <View style={s.alertCard}><Text style={[s.alertDesc, { color: '#f59e0b' }]}>⚠️ İnternet yok: aşağıdaki değerler SİMÜLEDİR, gerçek hava durumu değildir. Bağlanınca Ara'ya basarak yenile.</Text></View>}
-            {weather && weather.source === 'live' && <Text style={s.gearItemSpec}>Veri: Open-Meteo · bugün 12:00 tahmini · güncelleme {weather.updated}</Text>}
-            {weather && [weather].map((p) => {
-              const v = verdict(sportId, p);
-              const cc = p.conf >= 80 ? '#10b981' : p.conf >= 65 ? '#f59e0b' : '#ef4444';
-              return (
-                <View key={p.place} style={s.weatherSummaryCard}>
-                  <View style={s.pointHeader}>
-                    <Text style={[s.weatherSummaryTitle, { flex: 1 }]}>{wIcon(p)} {p.place}</Text>
-                    {p.conf != null && <Text style={[s.confBadge, { color: cc, borderColor: cc }]}>Doğruluk %{p.conf}</Text>}
-                  </View>
-                  {p.time && (
-                    <View style={s.nowBox}>
-                      <Text style={s.gearItemSpec}>ÖĞLE 12:00 · {String(p.time).slice(0, 10)} (yerel saat)</Text>
-                      <Text style={s.nowTemp}>{p.temp}°C <Text style={s.nowSub}>hissedilen {p.feels}°</Text></Text>
-                      <Text style={s.weatherDetailText}>💨 {p.wind} km/s (hamle {p.gust}) · 💧 %{p.humidity}{p.mm > 0 ? ` · 🌧️ ${p.mm} mm` : ''}</Text>
-                    </View>
-                  )}
-                  <View style={[s.verdict, { backgroundColor: VC[v.level] + '33', borderColor: VC[v.level] }]}><Text style={s.verdictText}>{v.text}</Text></View>
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
-                    {focus.map((m) => (
-                      <View key={m} style={s.bigTile}><Text style={s.gearItemSpec}>{METRIC[m][0]} {METRIC[m][1]}</Text><Text style={s.bigNum}>{METRIC[m][2](p)}</Text></View>
-                    ))}
-                  </View>
-                  <View style={s.statGrid}>{small.map((m) => (
-                    <Text key={m} style={s.statCell}>{METRIC[m][0]} {METRIC[m][1]}: <Text style={s.statVal}>{METRIC[m][2](p)}</Text></Text>))}</View>
-                  <Text style={[s.weatherDetailText, p.rain >= 40 && { color: '#f59e0b', fontWeight: '700' }]}>
-                    {p.rain >= 20 ? `🌧️ Yağış ihtimali %${p.rain} · yaklaşık ${p.mm} mm/sa${p.snow ? ' (kar)' : ''}` : `🌤️ Yağış beklenmiyor (%${p.rain})`}
-                  </Text>
-                  {p.conf != null && <View style={s.confTrack}><View style={[s.confFill, { width: `${p.conf}%`, backgroundColor: cc }]} /></View>}
-                  {p.conf != null && <Text style={s.gearItemSpec}>Tahmin doğruluğu {p.conf >= 80 ? 'yüksek' : p.conf >= 65 ? 'orta' : 'düşük'}</Text>}
-                </View>
-              );
-            })}
-            {sport && autoAlerts.length > 0 && (
-              <View style={s.alertCard}><Text style={[s.alertDesc, { color: '#f59e0b' }]}>⚠️ Sistem bu konumun hava koşuluna göre {mandatory.filter((i) => i.auto).length} ekipmanı otomatik ekledi.</Text></View>
-            )}
-          </View>
-        )}
       </ScrollView>
 
       {/* MODAL: PROFILE */}
@@ -478,10 +485,8 @@ const s = StyleSheet.create({
   tabGroup: { flexDirection: 'row', backgroundColor: glass, borderRadius: 12, padding: 4 },
   tabBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8 },
   activeTabBtn: { backgroundColor: '#d97706' },
-  activeTabBtnWeather: { backgroundColor: '#38bdf8' },
   tabText: { color: '#94a3b8', fontSize: 11, fontWeight: '700' },
   activeTabText: { color: '#ffffff' },
-  activeTabTextWeather: { color: '#020617' },
   bagBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(15, 23, 42, 0.9)', borderWidth: 1, borderColor: '#f59e0b', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12 },
   bagBadgeComplete: { backgroundColor: '#10b981', borderColor: '#34d399' },
   bagBadgeText: { color: '#f59e0b', fontSize: 11, fontWeight: '700' },
@@ -529,30 +534,28 @@ const s = StyleSheet.create({
   smallTitle: { color: '#94a3b8', fontSize: 10, fontWeight: '800' },
   noteRow: { borderLeftWidth: 3, backgroundColor: 'rgba(30, 41, 59, 0.6)', borderRadius: 6, paddingVertical: 5, paddingHorizontal: 8 },
   noteText: { color: '#cbd5e1', fontSize: 9 },
-  cityGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  cityBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, backgroundColor: 'rgba(30, 41, 59, 0.8)' },
+  cityBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, backgroundColor: 'rgba(30, 41, 59, 0.9)' },
   cityBtnOn: { backgroundColor: '#38bdf8' },
-  cityText: { color: '#94a3b8', fontSize: 10, fontWeight: '700' },
+  cityText: { color: '#cbd5e1', fontSize: 11, fontWeight: '700' },
   cityTextOn: { color: '#020617' },
-  nowBox: { backgroundColor: 'rgba(56, 189, 248, 0.12)', borderRadius: 10, padding: 10, gap: 3 },
+  nowBox: { backgroundColor: 'rgba(56, 189, 248, 0.10)', borderRadius: 12, padding: 10, gap: 8 },
+  nowRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  nowIcon: { fontSize: 36 },
   nowTemp: { color: '#f8fafc', fontSize: 28, fontWeight: '900' },
   nowSub: { color: '#94a3b8', fontSize: 11, fontWeight: '600' },
-  searchBtn: { backgroundColor: '#38bdf8', paddingHorizontal: 16, borderRadius: 8, justifyContent: 'center' },
+  searchBtn: { backgroundColor: '#38bdf8', paddingHorizontal: 14, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
+  placeInput: { flex: 1, fontSize: 13, paddingVertical: 10, borderRadius: 10 },
+  wStrip: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(15, 23, 42, 0.9)', borderWidth: 1, borderColor: 'rgba(56, 189, 248, 0.4)', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10 },
+  sportVerdict: { fontSize: 9, fontWeight: '700', marginTop: 6 },
+  hintRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(15, 23, 42, 0.8)', borderRadius: 12, padding: 12 },
   searchBtnText: { color: '#020617', fontSize: 12, fontWeight: '800' },
-  weatherSummaryCard: { backgroundColor: 'rgba(30, 41, 59, 0.75)', padding: 12, borderRadius: 12, gap: 6 },
-  weatherSummaryTitle: { color: '#f8fafc', fontSize: 11, fontWeight: '700', marginBottom: 2 },
   weatherDetailText: { color: '#38bdf8', fontSize: 10 },
   verdict: { borderWidth: 1, borderRadius: 8, paddingVertical: 4, paddingHorizontal: 8 },
   verdictText: { color: '#f8fafc', fontSize: 10, fontWeight: '700' },
-  pointHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  confBadge: { fontSize: 9, fontWeight: '800', borderWidth: 1, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
-  statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-  statCell: { width: '48%', color: '#94a3b8', fontSize: 10 },
-  statVal: { color: '#f8fafc', fontWeight: '700' },
-  confTrack: { height: 5, borderRadius: 3, backgroundColor: 'rgba(51, 65, 85, 0.8)', overflow: 'hidden' },
-  confFill: { height: '100%', borderRadius: 3 },
-  bigTile: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.8)', borderRadius: 10, padding: 10 },
-  bigNum: { color: '#f8fafc', fontSize: 22, fontWeight: '900', marginTop: 2 },
+  statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  statTile: { width: (width - 32 - 28 - 20 - 12) / 3, backgroundColor: 'rgba(15, 23, 42, 0.7)', borderRadius: 8, borderWidth: 1.5, borderColor: 'transparent', paddingVertical: 6, paddingHorizontal: 8 },
+  statLabel: { color: '#94a3b8', fontSize: 9 },
+  statVal: { color: '#f8fafc', fontSize: 13, fontWeight: '800', marginTop: 1 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(2, 6, 23, 0.85)', justifyContent: 'center', padding: 20 },
   modalContent: { backgroundColor: '#0f172a', borderRadius: 20, padding: 20, borderWidth: 1, borderColor: '#334155' },
   modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
@@ -566,8 +569,8 @@ const s = StyleSheet.create({
   hintText: { color: '#94a3b8', fontSize: 9 },
   condPanel: { flex: 1, borderWidth: 1, borderColor: '#334155', borderRadius: 12, padding: 10, backgroundColor: 'rgba(30, 41, 59, 0.5)' },
   condChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, minHeight: 44, marginBottom: 8 },
-  condChip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(15, 23, 42, 0.9)', borderWidth: 2, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  condChipText: { color: '#f8fafc', fontSize: 10 },
+  condChip: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%', backgroundColor: 'rgba(15, 23, 42, 0.9)', borderWidth: 2, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
+  condChipText: { color: '#f8fafc', fontSize: 10, flexShrink: 1 },
   suggestChip: { backgroundColor: 'rgba(30, 41, 59, 0.9)', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8 },
   condInputRow: { flexDirection: 'row', gap: 6, alignItems: 'center' },
   condInput: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.9)', color: '#f8fafc', fontSize: 11, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7 },
