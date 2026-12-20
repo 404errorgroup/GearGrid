@@ -73,6 +73,8 @@ function HealthTab({ app }) {
           placeholder="Adın" placeholderTextColor={C.faint} accessibilityLabel="Kullanıcı adı" />
       </View>
 
+      <ConsentCard app={app} />
+
       <BloodCard blood={profile.blood} updatedAt={profile.bloodUpdatedAt}
         onSave={(b) => setProfile((p) => ({ ...p, blood: b, bloodUpdatedAt: Date.now() }))} />
 
@@ -123,6 +125,37 @@ function HealthTab({ app }) {
   );
 }
 
+// SAĞLIK VERİSİ RIZASI: kan grubu ve hastalıklar sağlık verisidir. Rıza yoksa yalnızca bu telefonda kalır; rıza varsa hesaba (buluta) kaydedilir.
+// Rıza geri çekilince bulutteki sağlık verisi silinir, telefondaki kalır.
+function ConsentCard({ app }) {
+  const { account, profile, setProfile } = app;
+  if (!(account && account.type === 'google')) return null;
+  const given = !!profile.consentAt;
+  return (
+    <View style={[ui.card, { borderWidth: 1.5, borderColor: given ? 'rgba(182, 227, 90, 0.4)' : 'rgba(242, 184, 75, 0.45)' }]}>
+      <View style={ui.row}>
+        {given ? <ShieldCheck size={18} color={C.lime} /> : <Lock size={18} color={C.warn} />}
+        <Text style={ui.cardTitle}>{given ? 'Sağlık verilerin hesabında saklanıyor' : 'Sağlık verilerin şu an yalnızca bu telefonda'}</Text>
+      </View>
+      {given ? (
+        <>
+          <Text style={ui.muted}>Kan grubun ve hastalık/alerji bilgilerin hesabına kaydediliyor{profile.consentAt ? ` (rıza: ${fmtStamp(profile.consentAt)})` : ''}. Telefonunu değiştirsen de geri gelir. Rızanı geri çekersen hesabındaki sağlık verilerin silinir, telefondakiler kalır.</Text>
+          <TouchableOpacity style={[ui.ghostBtn, { alignSelf: 'flex-start' }]} onPress={() => setProfile((p) => ({ ...p, consentAt: null }))} accessibilityLabel="Sağlık verisi rızasını geri çek">
+            <Text style={ui.ghostBtnText}>Rızamı geri çek</Text>
+          </TouchableOpacity>
+        </>
+      ) : (
+        <>
+          <Text style={ui.muted}>Kan grubun ve hastalık/alerji bilgilerin sağlık verisidir. İstersen bunları hesabına kaydedelim; telefonunu değiştirsen de korunur. Bunun için açık rızan gerekir. Rızanı istediğin zaman geri çekebilirsin; bu durumda hesabındaki sağlık verilerin silinir. Rıza vermezsen uygulama aynen çalışır, veriler yalnızca bu telefonda kalır.</Text>
+          <TouchableOpacity style={[ui.primaryBtn, { height: 46 }]} onPress={() => setProfile((p) => ({ ...p, consentAt: Date.now() }))} accessibilityLabel="Sağlık verilerimin hesabıma kaydedilmesine açık rıza veriyorum">
+            <Text style={[ui.primaryBtnText, { fontSize: 15 }]}>Açık rıza veriyorum, hesabıma kaydet</Text>
+          </TouchableOpacity>
+        </>
+      )}
+    </View>
+  );
+}
+
 // KAN GRUBU: tek dokunuşla değişmez. "Değiştir" → yeni grubu seç → onay kutusunda "Onayla ve güncelle".
 function BloodCard({ blood, updatedAt, onSave }) {
   const [editing, setEditing] = useState(false);
@@ -136,7 +169,7 @@ function BloodCard({ blood, updatedAt, onSave }) {
       <View style={[ui.row, { justifyContent: 'space-between' }]}>
         <View style={{ gap: 2, flex: 1 }}>
           <View style={[ui.row, { gap: 8 }]}><Droplet size={16} color={C.bad} /><Text style={st.label}>Kan grubu</Text></View>
-          <Text style={st.blood} accessibilityLabel={`Kan grubu ${blood}`}>{blood}</Text>
+          <Text style={[st.blood, !blood && { color: C.muted, fontSize: 20 }]} accessibilityLabel={`Kan grubu ${blood || 'belirtilmedi'}`}>{blood || 'Belirtilmedi'}</Text>
           <Text style={ui.hint}>{updatedAt ? `Son güncelleme: ${fmtStamp(updatedAt)}` : 'Acil bir durumda kullanılabilecek bilgi.'}</Text>
         </View>
         {!editing && (
@@ -163,7 +196,7 @@ function BloodCard({ blood, updatedAt, onSave }) {
           </View>
           {draft !== blood ? (
             <View style={st.confirm}>
-              <Text style={ui.text}>Kan grubun <Text style={{ fontWeight: '800' }}>{blood}</Text> yerine <Text style={{ fontWeight: '800', color: C.lime }}>{draft}</Text> olarak kaydedilecek.</Text>
+              <Text style={ui.text}>{blood ? <>Kan grubun <Text style={{ fontWeight: '800' }}>{blood}</Text> yerine </> : 'Kan grubun '}<Text style={{ fontWeight: '800', color: C.lime }}>{draft}</Text> olarak kaydedilecek.</Text>
               <Text style={ui.hint}>Bu bilgi acil bir durumda kullanılabilir; doğru olduğundan emin ol.</Text>
               <View style={[ui.row, { gap: 8 }]}>
                 <TouchableOpacity style={[ui.ghostBtn, { flex: 1 }]} onPress={cancel}><Text style={ui.ghostBtnText}>Vazgeç</Text></TouchableOpacity>

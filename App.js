@@ -13,7 +13,9 @@ import { precautionsFor, getAir } from './src/precautions';
 import { getSights } from './src/sights';
 import { notifyNow, scheduleTripReminder, cancelReminder, ensurePermission, notifySupported } from './src/notify';
 import { EXTRAS, newId, monthsBetween, fmtRange } from './src/trips';
-import { googleAuthorize, googleConfigured, hasCalendarAccess, revokeToken, completeWebAuth, AuthCancelled, NotConfigured, BASE_SCOPES, CAL_SCOPE } from './src/auth';
+import { startGoogle, signOutSupabase, accountFromUser, inspectToken, googleConfigured, hasCalendarAccess, revokeToken, completeWebAuth, AuthCancelled, NotConfigured, CAL_SCOPE } from './src/auth';
+import { supabase } from './src/supabase';
+import { pullAll, pushTrips, pushProfile, mergeTrips, mergeProfile, tripFromRow, tripSig } from './src/sync';
 import { syncTrips, deleteEvent } from './src/gcal';
 import { C, ui } from './src/theme';
 import Scene from './src/scene';
@@ -29,7 +31,16 @@ LogBox.ignoreAllLogs(true); // geliştirme uyarı çubukları sunumda görünmes
 completeWebAuth(); // yalnızca web önizlemesi: Google giriş penceresi sonucu ana pencereye iletir
 const KEY = 'geargrid:v6', OLD_KEY = 'geargrid:v5'; // v5 = gezilerden önceki kayıt, ilk açılışta taşınır
 const DIMS = { home: 0.55, trips: 0.78, bag: 0.72, calendar: 0.78, profile: 0.82, welcome: 0.5 }; // fotoğrafın üstündeki karartma (0 = foto olduğu gibi)
-const DEFAULT_NAME = 'Kaan Yılmaz';
+const DEFAULT_NAME = 'Kaan Yılmaz'; // eski demo varsayılanı; artık kullanılmaz, eski kayıtlarda boşa çevrilir
+const PENDING_KEY = 'geargrid:pendingExport'; // web'de Google'a gidip dönerken yarım kalan takvim aktarması
+const EMPTY_PROFILE = { name: '', blood: null, conds: [], done: false, consentAt: null };
+// Eski kayıtlardaki uydurma varsayılanları temizle: kullanıcı hiç seçmediyse kan grubu 'A Rh+' DEĞİLDİR (belirtilmedi).
+const cleanProfile = (p) => ({
+  ...EMPTY_PROFILE, ...p,
+  name: p.name === DEFAULT_NAME ? '' : (p.name || ''),
+  blood: !p.bloodUpdatedAt && p.blood === 'A Rh+' ? null : (p.blood ?? null),
+  conds: p.conds || [],
+});
 const DEFAULT_WEATHER = { temp: 15, rain: 0, wind: 0, snow: false };
 const REFRESH_MS = 10 * 60 * 1000; // anlık hava: uygulama açıkken 10 dakikada bir yenile
 const FOCUS = { camping: ['feels', 'rain'], 'ultra-trail': ['feels', 'humidity'], paragliding: ['wind', 'gust'], 'rock-climbing': ['rain', 'feels'] };
@@ -88,9 +99,13 @@ function Main() {
   const [quick, setQuick] = useState({ sportId: null, place: 'Babadağ', packed: {}, extras: [] });
   const [trips, setTrips] = useState([]);
   const [activeId, setActiveId] = useState(null);
-  const [profile, setProfile] = useState({ name: DEFAULT_NAME, blood: 'A Rh+', conds: [], done: false });
-  // HESAP: null = henüz seçilmedi (giriş ekranı) · { type: 'guest' } · { type: 'google', sub, name, email, picture, token, scopes, expiresAt }
+  const [profile, setProfile] = useState(EMPTY_PROFILE);
+  // HESAP: null = henüz seçilmedi (giriş ekranı) · { type: 'guest' } · { type: 'google', uid, sub, name, email, picture, token, scopes, expiresAt }
   const [account, setAccount] = useState(null);
+  const [authReady, setAuthReady] = useState(false); // Supabase oturumu okunana kadar giriş ekranı gösterilmez
+  const [syncReady, setSyncReady] = useState(false); // buluttan ilk çekme bitti, değişiklikler artık buluta yazılır
+  const [syncMsg, setSyncMsg] = useState('');
+  const syncRef = useRef({ sigs: new Map(), known: new Set() }); // buluta yazılmış gezilerin parmak izi ve bilinen kimlikler
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
   const [sheet, setSheet] = useState(null); // 'guest' | 'guestCal' | 'notConfigured' | 'signout'
@@ -136,9 +151,9 @@ function Main() {
           const d = JSON.parse(raw);
           if (d.quick) setQuick((q) => ({ ...q, ...d.quick }));
           setTrips(d.trips || []); setActiveId(d.activeId || null);
-          if (d.profile) setProfile(d.profile);
+          if (d.profile) setProfile(cleanProfile(d.profile));
           if (d.settings) setSettings((x) => ({ ...x, ...d.settings }));
-          if (d.account) setAccount(d.account); // erişim anahtarı kaydedilmez (1 saatlik); gerekince yeniden istenir
+          if (d.account && d.account.type === 'guest') setAccount(d.account); // Google hesabı Supabase oturumundan gelir
           if (d.gcal) setGcal((x) => ({ ...x, ...d.gcal }));
           const p = (d.trips || []).find((t) => t.id === d.activeId) || d.quick;
           if (p) { setPlaceDraft(p.place || 'Babadağ'); if (p.sportId) setBg(randomBg(p.sportId)); }
@@ -147,7 +162,7 @@ function Main() {
           if (old) {
             const d = JSON.parse(old); const pl = d.place || d.to || 'Babadağ';
             setQuick({ sportId: d.sportId ?? null, place: pl, packed: d.packed || {}, extras: [] }); setPlaceDraft(pl);
-            if (d.profile) setProfile(d.profile);
+            if (d.profile) setProfile(cleanProfile(d.profile));
             if (d.sportId) setBg(randomBg(d.sportId));
           }
         }
@@ -157,9 +172,88 @@ function Main() {
   }, []);
   useEffect(() => {
     if (!loaded) return;
-    const acc = account ? { ...account, token: null, expiresAt: 0 } : null;
+    const acc = account && account.type === 'guest' ? account : null; // Google hesabı telefona yazılmaz; oturum Supabase'de
     AsyncStorage.setItem(KEY, JSON.stringify({ quick, trips, activeId, profile, settings, account: acc, gcal })).catch(() => {});
   }, [loaded, quick, trips, activeId, profile, settings, account, gcal]);
+
+  // SUPABASE OTURUMU: giriş/çıkış/sayfa yenileme. Google erişim anahtarı (takvim için) yalnızca bellekte tutulur.
+  useEffect(() => {
+    let alive = true;
+    const apply = (event, session) => {
+      if (!session) {
+        if (event === 'SIGNED_OUT' || event === 'INITIAL_SESSION') setAccount((a) => (a && a.type === 'google' ? null : a));
+        if (event === 'INITIAL_SESSION') setAuthReady(true);
+        return;
+      }
+      const base = accountFromUser(session.user);
+      setAccount((prev) => {
+        const same = prev && prev.type === 'google' && prev.uid === base.uid;
+        return { ...(same ? prev : {}), ...base, since: (same && prev.since) || Date.now() };
+      });
+      if (session.provider_token) {
+        const tok = session.provider_token;
+        inspectToken(tok).then((info) => {
+          if (!alive) return;
+          setAccount((prev) => (prev && prev.uid === base.uid ? { ...prev, token: info ? tok : null, ...(info || { scopes: [], expiresAt: 0 }) } : prev));
+        });
+      }
+      if (event === 'INITIAL_SESSION') setAuthReady(true);
+    };
+    // Supabase belgesi: bu geri çağrının içinde başka Supabase çağrısı beklenmez; setTimeout ile dışarı alıyoruz.
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'TOKEN_REFRESHED') return;
+      setTimeout(() => { if (alive) apply(event, session); }, 0);
+    });
+    const fallback = setTimeout(() => { if (alive) setAuthReady(true); }, 4000);
+    return () => { alive = false; clearTimeout(fallback); data.subscription.unsubscribe(); };
+  }, []);
+
+  // BULUTTAN ÇEKME: Google ile giriş yapılınca (ve uygulama açılınca) gezi ve profil buluttan gelir; yalnızca telefonda olan veriler bulut kopyasına eklenir.
+  const uid = account && account.type === 'google' ? account.uid : null;
+  useEffect(() => {
+    setSyncReady(false);
+    if (!loaded || !uid) return undefined;
+    let dead = false;
+    (async () => {
+      try {
+        const r = await pullAll(uid);
+        if (dead) return;
+        const sigs = new Map(), known = new Set();
+        r.trips.forEach((row) => { const t = tripFromRow(row); sigs.set(t.id, tripSig(t)); known.add(t.id); });
+        syncRef.current = { sigs, known };
+        setTrips((local) => mergeTrips(local, r.trips));
+        setProfile((p) => { const m = mergeProfile(p, r.profile, uid); return m.name ? m : { ...m, name: account.name }; });
+        setSyncMsg(''); setSyncReady(true);
+      } catch (e) { if (!dead) setSyncMsg('Bulut eşitlemesi yapılamadı. İnternetini kontrol et; verilerin telefonda güvende.'); }
+    })();
+    return () => { dead = true; };
+  }, [loaded, uid]);
+
+  // BULUTA YAZMA: değişiklikten 1,2 sn sonra yalnızca değişen geziler yazılır, silinenler bulutta da silinir.
+  useEffect(() => {
+    if (!syncReady || !uid) return undefined;
+    const h = setTimeout(async () => {
+      const { sigs, known } = syncRef.current;
+      const ups = trips.filter((t) => sigs.get(t.id) !== tripSig(t));
+      const cur = new Set(trips.map((t) => t.id));
+      const del = [...known].filter((id) => !cur.has(id));
+      if (!ups.length && !del.length) return;
+      try {
+        await pushTrips(uid, ups, del);
+        ups.forEach((t) => { sigs.set(t.id, tripSig(t)); known.add(t.id); });
+        del.forEach((id) => { sigs.delete(id); known.delete(id); });
+        setSyncMsg('');
+      } catch (e) { setSyncMsg('Gezilerin buluta kaydedilemedi. Bir sonraki değişiklikte tekrar denenecek.'); }
+    }, 1200);
+    return () => clearTimeout(h);
+  }, [trips, syncReady, uid]);
+  useEffect(() => {
+    if (!syncReady || !uid) return undefined;
+    const h = setTimeout(() => {
+      pushProfile(uid, profile).then(() => setSyncMsg('')).catch(() => setSyncMsg('Profilin buluta kaydedilemedi. Bir sonraki değişiklikte tekrar denenecek.'));
+    }, 1200);
+    return () => clearTimeout(h);
+  }, [profile, syncReady, uid]);
 
   // ANLIK HAVA (Open-Meteo). Konum değişince ve 10 dakikada bir yeniden çeker. Aynı konumda belirgin bir değişim olursa
   // "Hava değişti" bandı çıkar ve (açıksa) bildirim gönderilir.
@@ -349,11 +443,10 @@ function Main() {
     if (!googleConfigured()) { setSheet('notConfigured'); return; }
     setAuthBusy(true); setAuthError('');
     try {
-      const g = await googleAuthorize({ scopes: BASE_SCOPES });
-      setAccount({ type: 'google', ...g, since: Date.now() });
-      setProfile((p) => (!p.name || p.name === DEFAULT_NAME ? { ...p, name: g.name } : p));
+      const r = await startGoogle({});
+      if (r.redirecting) return; // web: sayfa Google'a gidiyor, dönünce oturum kendiliğinden kurulur
       if (sheet === 'guestCal') setGcalMsg({ ok: true, text: "Google ile giriş yapıldı. Şimdi \"Google Takvim'e aktar\" düğmesine dokunabilirsin." });
-      setSheet(null);
+      setSheet(null); // telefon: hesap onAuthStateChange ile gelir
     } catch (e) {
       if (e instanceof NotConfigured) setSheet('notConfigured');
       else if (!(e instanceof AuthCancelled)) setAuthError(e.message || 'Google ile giriş yapılamadı.');
@@ -362,6 +455,15 @@ function Main() {
   const continueAsGuest = () => { setAuthError(''); setAccount({ type: 'guest', since: Date.now() }); setSheet('guest'); };
   const signOut = () => {
     if (account && account.token) revokeToken(account.token);
+    const wipe = !!(account && account.type === 'google' && syncReady); // bulut kopyası güvendeyse ortak telefonda veri kalmasın
+    if (account && account.type === 'google') signOutSupabase();
+    syncRef.current = { sigs: new Map(), known: new Set() };
+    setSyncReady(false); setSyncMsg('');
+    if (wipe) {
+      trips.forEach((t) => { if (t.reminderId) cancelReminder(t.reminderId); });
+      setTrips([]); setActiveId(null); setProfile(EMPTY_PROFILE);
+      setQuick({ sportId: null, place: 'Babadağ', packed: {}, extras: [] }); setGcal({ calendarId: null, lastSync: null, count: 0 });
+    }
     setSheet(null); setAccount(null); setGcalMsg(null); setAuthError(''); setProfileTab('health'); goTab('home'); fade(DIMS.welcome);
   };
 
@@ -383,10 +485,18 @@ function Main() {
     try {
       let acc = account;
       if (!hasCalendarAccess(acc)) { // takvim izni ya da süresi dolmuş anahtar: Google'dan yeniden iste
-        const g = await googleAuthorize({ scopes: [...BASE_SCOPES, CAL_SCOPE], loginHint: acc.email });
-        if (acc.sub && g.sub !== acc.sub) throw new Error(`Takvim için GearGrid'e giriş yaptığın hesabı (${acc.email}) seçmelisin.`);
-        acc = { ...acc, ...g }; setAccount(acc);
-        if (!acc.scopes.includes(CAL_SCOPE)) throw new Error('Google Takvim izni verilmedi. Tekrar deneyip izin kutusunu işaretle.');
+        if (Platform.OS === 'web') { // sayfa Google'a gidip döner; dönünce aktarma kaldığı yerden otomatik sürer
+          await AsyncStorage.setItem(PENDING_KEY, JSON.stringify({ ids: ids || null, t: Date.now() })).catch(() => {});
+          setGcalMsg({ ok: true, text: "Google Takvim izni için Google'a yönlendiriliyorsun…" });
+          await startGoogle({ calendar: true, loginHint: acc.email });
+          return;
+        }
+        const g = await startGoogle({ calendar: true, loginHint: acc.email });
+        if (g.session && g.session.user.id !== acc.uid) throw new Error(`Takvim için GearGrid'e giriş yaptığın hesabı (${acc.email}) seçmelisin.`);
+        const tok = g.session && g.session.provider_token;
+        const info = tok ? await inspectToken(tok) : null;
+        if (!info || !info.scopes.includes(CAL_SCOPE)) throw new Error('Google Takvim izni verilmedi. Tekrar deneyip izin kutusunu işaretle.');
+        acc = { ...acc, token: tok, ...info }; setAccount(acc);
       }
       const r = await syncTrips({ token: acc.token, calendarId: gcal.calendarId, trips: list, all: !ids, describe: describeTrip });
       const now = Date.now();
@@ -403,6 +513,20 @@ function Main() {
     } finally { setGcalBusy(false); }
   };
   const goProfile = (sub) => { if (sub) setProfileTab(sub); goTab('profile'); };
+  // Web: takvim izni için Google'a gidip döndükten sonra yarım kalan aktarmayı sürdür.
+  const exportRef = useRef(null); exportRef.current = exportTrips;
+  useEffect(() => {
+    if (!syncReady || !hasCalendarAccess(account)) return;
+    (async () => {
+      const raw = await AsyncStorage.getItem(PENDING_KEY).catch(() => null);
+      if (!raw) return;
+      await AsyncStorage.removeItem(PENDING_KEY).catch(() => {});
+      let p = null; try { p = JSON.parse(raw); } catch (e) { return; }
+      if (!p || Date.now() - p.t > 10 * 60 * 1000) return;
+      goTab('calendar');
+      exportRef.current(p.ids);
+    })();
+  }, [syncReady, account && account.token]);
 
   const app = {
     weather, wLoading, wError, placeDraft, setPlaceDraft, submitPlace, pickPlace, place, sport, sportId, pickSport, resetSport,
@@ -421,7 +545,7 @@ function Main() {
   const isGoogle = !!(account && account.type === 'google');
 
   // Kayıt okunana kadar boş zemin (giriş ekranı bir anlık yanıp sönmesin)
-  if (!loaded) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
+  if (!loaded || !authReady) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 
   const sheets = (
     <>
@@ -445,12 +569,12 @@ function Main() {
         title="Google girişi henüz kurulmadı"
         actions={account ? [{ label: 'Tamam', onPress: () => setSheet(null) }]
           : [{ label: 'Misafir olarak devam et', onPress: continueAsGuest }, { label: 'Kapat', kind: 'ghost', onPress: () => setSheet(null) }]}>
-        <Text style={[ui.text, { color: C.soft }]}>Bu sürümde Google istemci kimliği girilmemiş. Kurulum adımları README dosyasında: "Google girişi ve Google Takvim kurulumu" (src/config.js).</Text>
+        <Text style={[ui.text, { color: C.soft }]}>Bu sürümde Supabase ayarları eksik (src/config.js). Takım yöneticisine haber ver.</Text>
       </Sheet>
       <Sheet visible={sheet === 'signout'} onClose={() => setSheet(null)} icon={<LogOut size={24} color={C.bad} />} tone={C.bad}
         title={isGoogle ? 'Çıkış yapılsın mı?' : 'Giriş ekranına dönülsün mü?'}
         actions={[{ label: isGoogle ? 'Çıkış yap' : 'Giriş ekranına dön', kind: 'danger', onPress: signOut }, { label: 'Vazgeç', kind: 'ghost', onPress: () => setSheet(null) }]}>
-        <Text style={[ui.text, { color: C.soft }]}>Gezilerin, çantan ve sağlık bilgilerin bu telefonda kalır.{isGoogle ? " Google Takvim'e aktardığın geziler takviminde kalır." : ''}</Text>
+        <Text style={[ui.text, { color: C.soft }]}>{isGoogle ? (syncReady ? "Gezilerin ve profilin hesabında saklı kalır, bu telefondan silinir. Tekrar giriş yapınca geri gelir. Google Takvim'e aktardığın geziler takviminde kalır." : "Bulutla eşitlenmemiş değişiklikler bu telefonda kalır. Google Takvim'e aktardığın geziler takviminde kalır.") : 'Gezilerin, çantan ve sağlık bilgilerin bu telefonda kalır.'}</Text>
       </Sheet>
     </>
   );
@@ -470,6 +594,7 @@ function Main() {
           <View style={{ flex: 1 }}>
             <Text style={s.brand}>GearGrid</Text>
             <Text style={s.sub} numberOfLines={1}>{active ? `${active.name} · ${fmtRange(active.start, active.end)}` : 'Hızlı mod'}</Text>
+            {!!syncMsg && <Text style={[s.sub, { color: C.warn }]} numberOfLines={2}>{syncMsg}</Text>}
           </View>
         </View>
 
