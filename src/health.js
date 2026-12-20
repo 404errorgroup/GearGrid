@@ -37,7 +37,7 @@ export const CONDITIONS = [
     ['w', 'Çiçekli ve çalılık parkurlarda ısırık riski var. Yalnız koşma.'],
     ['w', 'Kalkış alanında çiçek ve arı olabilir. Önce çevreyi kontrol et.'],
     ['w', 'Kaya yarıklarında böcek olabilir. Elini körlemesine sokma.']]),
-  C('pollen', 'Polen alerjisi', ['polen', 'saman nezlesi', 'alerjik rinit', 'mevsimsel'], ['Antihistaminik & göz damlası', 'Polen için', 40], [
+  C('pollen', 'Polen alerjisi', ['polen alerjisi', 'bahar alerjisi', 'cicek alerjisi', 'cim alerjisi', 'polen', 'saman nezlesi', 'alerjik rinit', 'mevsimsel'], ['Antihistaminik & göz damlası', 'Polen için', 40], [
     ['i', 'Bahar aylarında çiçekli alandan uzak kamp kur.'],
     ['w', 'Rüzgarlı ve polenli günlerde koşuyu ertele.'],
     ['i', 'Termal kalkışlarda polen yoğun olabilir. Gözlük kullan.'],
@@ -72,7 +72,7 @@ export const CONDITIONS = [
     ['w', 'Rüzgarlı soğukta parmaklar uyuşur. Yedek eldiven taşı.'],
     ['d', 'İrtifada soğuk çok artar. Isıtmalı eldiven kullan.'],
     ['d', 'Soğukta tutuş kaybı düşme riskidir. Isıtıcı eldiven al.']]),
-  C('sun', 'Güneş / cilt hassasiyeti', ['gunes', 'egzama', 'cilt', 'vitiligo'], ['SPF50+ krem & UV kıyafet', 'Güneş korunması', 200], [
+  C('sun', 'Güneş / cilt hassasiyeti', ['gunes alerjisi', 'gunes', 'egzama', 'cilt', 'vitiligo'], ['SPF50+ krem & UV kıyafet', 'Güneş korunması', 200], [
     ['w', 'Gün boyu açıkta kalırsın. Şapka ve uzun kollu giy.'],
     ['w', 'Uzun süre güneşte kalırsın. Kremi her 2 saatte yenile.'],
     ['w', 'İrtifada UV yoğundur. Kapalı kıyafet ve gözlük şart.'],
@@ -95,11 +95,22 @@ const lev = (a, b) => {
 };
 
 // Eşleştirme: yazı içinde en uzun takma ad (alias) kazanır; yazım hatası 1 harfe kadar tolere edilir.
+// Takma ad bir KELİMENİN BAŞINDA olmalı. Kısa adlarda (bel, diz, arı...) kelimenin geri kalanı sadece Türkçe ek olabilir:
+// "belim", "dizlerimde", "şekerim" eşleşir; "belirsiz", "dizanteri", "varis" eşleşmez.
+const SUFFIX = /^(l[ae]r)?(im|in|i|um|un|u|imiz|iniz|umuz|unuz|leri|lari)?(d[ae]|t[ae]|d[ae]n|t[ae]n|n[ae]|[ae])?$/;
+const aliasHit = (words, a) => {
+  const parts = a.split(' '); const last = parts.pop();
+  return words.some((_, i) => parts.every((p, j) => words[i + j] === p) && (() => {
+    const w = words[i + parts.length];
+    return !!w && w.startsWith(last) && (last.length >= 5 || SUFFIX.test(w.slice(last.length)));
+  })());
+};
 export function matchOne(text) {
-  const t = norm(text); let best = null, bestLen = 0;
+  const t = norm(text); const words = t.split(/[^a-z0-9]+/).filter(Boolean); let best = null, bestLen = 0;
   CONDITIONS.forEach((c) => c.alias.forEach((a) => {
-    const hit = t.includes(a) || t.split(/\s+/).some((w) => w.length >= 5 && a.length >= 5 && lev(w, a) <= 1);
-    if (hit && a.length > bestLen) { best = c; bestLen = a.length; }
+    // Birebir eşleşme her zaman yazım-hatası tahmininden önce gelir ("fitik" -> fıstık değil, fıtık).
+    const score = aliasHit(words, a) ? 100 + a.length : words.some((w) => w.length >= 5 && a.length >= 5 && lev(w, a) <= 1) ? a.length : 0;
+    if (score > bestLen) { best = c; bestLen = score; }
   }));
   return best;
 }

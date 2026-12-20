@@ -3,11 +3,14 @@ import { SPORTS } from './data';
 // KURAL MOTORU: hava koşulu -> ekipman. Yeni kural için RULES'a bir satır eklemek yeterli. item yoksa kural bir uyarı üretir.
 const ALL = ['camping', 'ultra-trail', 'paragliding', 'rock-climbing'];
 const T = (w) => `Sıcaklık ${w.temp}°C`;
+// Gezi tahmininde tek sıcaklık yerine en düşük (tmin) ve en yüksek (tmax) gelir: soğuk kuralı tmin'e, sıcak kuralı tmax'a bakar.
+const lo = (w) => (w.tmin != null ? w.tmin : w.temp), hi = (w) => (w.tmax != null ? w.tmax : w.temp);
+const TLO = (w) => (w.tmin != null ? `En düşük ${w.tmin}°C` : T(w)), THI = (w) => (w.tmax != null ? `En yüksek ${w.tmax}°C` : T(w));
 const RULES = [
   { sports: ALL, test: (w) => w.rain >= 40, why: (w) => `Yağış ihtimali %${w.rain}`, item: { id: 'a-rain', name: 'Su Geçirmez Ceket (Gore-Tex)', spec: 'Yağmura karşı', w: 380 } },
-  { sports: ALL, test: (w) => w.temp <= 4, why: T, item: { id: 'a-thermal', name: 'Termal İçlik & Bere', spec: 'Merinos yün', w: 420 } },
-  { sports: ALL, test: (w) => w.temp >= 28, why: T, item: { id: 'a-sun', name: 'Güneş Kremi & Şapka', spec: 'UV koruması', w: 150 } },
-  { sports: ['camping', 'ultra-trail', 'rock-climbing'], test: (w) => w.temp >= 28, why: T, item: { id: 'a-water', name: 'Ekstra Su (1L)', spec: 'Susuzluğa karşı', w: 1000 } },
+  { sports: ALL, test: (w) => lo(w) <= 4, why: TLO, item: { id: 'a-thermal', name: 'Termal İçlik & Bere', spec: 'Merinos yün', w: 420 } },
+  { sports: ALL, test: (w) => hi(w) >= 28, why: THI, item: { id: 'a-sun', name: 'Güneş Kremi & Şapka', spec: 'UV koruması', w: 150 } },
+  { sports: ['camping', 'ultra-trail', 'rock-climbing'], test: (w) => hi(w) >= 28, why: THI, item: { id: 'a-water', name: 'Ekstra Su (1L)', spec: 'Susuzluğa karşı', w: 1000 } },
   { sports: ['camping'], test: (w) => w.wind >= 30, why: (w) => `Rüzgar ${w.wind} km/s`, item: { id: 'a-stakes', name: 'Fırtına Kazığı & Gergi İpi', spec: 'Çadır sabitleme', w: 190 } },
   { sports: ['camping', 'ultra-trail'], test: (w) => w.snow, why: () => 'Kar var', item: { id: 'a-snow', name: 'Kar Tozluğu & Mikro Krampon', spec: 'Karda tutunma', w: 450 } },
   { sports: ['paragliding'], test: (w) => w.wind >= 30, why: (w) => `Rüzgar ${w.wind} km/s: uçuş önerilmez`, item: null },

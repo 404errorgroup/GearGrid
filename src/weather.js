@@ -1,9 +1,11 @@
 import { norm } from './health';
 
 // CANLI HAVA SERVİSİ: Open-Meteo (ücretsiz, API anahtarı yok, kayıt yok). Docs: https://open-meteo.com/en/docs
-// Akış: yazılan TEK konum -> koordinat (Geocoding API) -> o konumun BUGÜN SAAT 12:00 tahmini (Forecast API, saatlik veri).
+// Akış: yazılan TEK konum -> koordinat (Geocoding API) -> o konumun BUGÜN SAAT 12:00 tahmini + ŞU ANKİ değerler (Forecast API).
 // İnternet yoksa uygulama çökmesin diye eski simüle veriye düşer ve sonuçta offline: true döner.
-// Çıktı: { place, time, temp, feels, rain, mm, wind, gust, humidity, snow, code, conf, source, updated, offline? } (hepsi bugün 12:00 değerleri)
+// Çıktı: { place, lat, lon, admin1, time, temp, feels, rain, mm, wind, gust, humidity, snow, code, now, conf, source, updated, offline? }
+// temp/rain/... bugün 12:00 değerleridir (ekipman listesi bunlara göre çıkar); now = şu anki değerler (anlık gösterim).
+// Gezi için getTripForecast(): gezi günlerinin günlük tahmini (Open-Meteo en fazla 16 gün ilerisini verir).
 // conf (tahmin doğruluğu) canlı veride yoktur (null): Open-Meteo bir güven yüzdesi vermez, uydurmuyoruz.
 
 const GEO_URL = 'https://geocoding-api.open-meteo.com/v1/search';
@@ -16,17 +18,17 @@ export const CITIES = ['Babadağ', 'Ölüdeniz', 'Fethiye', 'Kaş', 'Geyikbayır
 // Geocoding'in köy/ilçe ile karıştırabileceği DAĞ noktaları: koordinat + rakım elle verilir (rakım sıcaklığı doğru yapar).
 // Yeni nokta için bir satır ekle: anahtar = norm() ile yazılmış ad (küçük harf, Türkçe karaktersiz).
 const KNOWN = {
-  babadag: { name: 'Babadağ', label: 'Babadağ (Fethiye)', lat: 36.51, lon: 29.16, elev: 1700 },
-  uludag: { name: 'Uludağ', label: 'Uludağ (Bursa)', lat: 40.085, lon: 29.22, elev: 1850 },
-  erciyes: { name: 'Erciyes', label: 'Erciyes (Kayseri)', lat: 38.53, lon: 35.45, elev: 2100 },
+  babadag: { name: 'Babadağ', label: 'Babadağ (Fethiye)', admin1: 'Muğla', lat: 36.51, lon: 29.16, elev: 1700 },
+  uludag: { name: 'Uludağ', label: 'Uludağ (Bursa)', admin1: 'Bursa', lat: 40.085, lon: 29.22, elev: 1850 },
+  erciyes: { name: 'Erciyes', label: 'Erciyes (Kayseri)', admin1: 'Kayseri', lat: 38.53, lon: 35.45, elev: 2100 },
 };
 
 const fold = (t) => t.replace(/ğ/g, 'g').replace(/Ğ/g, 'G').replace(/ü/g, 'u').replace(/Ü/g, 'U').replace(/ş/g, 's').replace(/Ş/g, 'S')
   .replace(/ı/g, 'i').replace(/İ/g, 'I').replace(/ö/g, 'o').replace(/Ö/g, 'O').replace(/ç/g, 'c').replace(/Ç/g, 'C');
 
-class NotFound extends Error {}
+export class NotFound extends Error {} // yer adı bulunamadı (yazım hatası): kullanıcıya gösterilir
 
-async function getJson(url) {
+export async function getJson(url) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
@@ -42,12 +44,14 @@ async function findPlace(name) {
   const search = async (q, tr) => {
     const data = await getJson(`${GEO_URL}?name=${encodeURIComponent(q)}&count=1&language=tr&format=json${tr ? '&countryCode=TR' : ''}`);
     const r = data.results && data.results[0];
-    return r && { name: r.name, label: [r.name, r.admin1].filter((x, i, a) => x && a.indexOf(x) === i).join(', '), lat: r.latitude, lon: r.longitude, elev: typeof r.elevation === 'number' ? r.elevation : null };
+    return r && { name: r.name, label: [r.name, r.admin1].filter((x, i, a) => x && a.indexOf(x) === i).join(', '), admin1: r.admin1 || '', lat: r.latitude, lon: r.longitude, elev: typeof r.elevation === 'number' ? r.elevation : null };
   };
   const found = (await search(name, true)) || (await search(name, false)) || (fold(name) !== name ? await search(fold(name), false) : null);
   if (!found) throw new NotFound(`"${name}" bulunamadı. Yer adını kontrol et.`);
   return found;
 }
+// Gezi oluştururken konumu doğrulamak için: { name, label, admin1, lat, lon, elev }. Bulunamazsa hata fırlatır.
+export const geocode = (name) => findPlace((name || '').trim());
 
 // Tek nokta için BUGÜN SAAT 12:00 (öğlen, o yerin yerel saatiyle) verisi. Rüzgar km/s, sıcaklık °C, yağış mm.
 const NOON = 12;
@@ -55,8 +59,10 @@ async function fetchPoint(p) {
   const elev = p.elev != null ? `&elevation=${p.elev}` : '';
   const url = `${FORECAST_URL}?latitude=${p.lat}&longitude=${p.lon}${elev}`
     + '&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation_probability,precipitation,snowfall,weather_code,wind_speed_10m,wind_gusts_10m'
+    + '&current=temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,relative_humidity_2m'
     + '&forecast_days=1&timezone=auto';
   const data = await getJson(url);
+  const c = data.current || null;
   const h = data.hourly; if (!h || !h.time || !h.time.length) throw new Error('Tahmin verisi alınamadı');
   let i = h.time.findIndex((x) => String(x).endsWith(`T${String(NOON).padStart(2, '0')}:00`));
   if (i < 0) i = Math.min(NOON, h.time.length - 1);
@@ -70,6 +76,9 @@ async function fetchPoint(p) {
     rain: Math.round(rain), mm: Math.round(precip * 10) / 10, // mm/sa: o saatteki yağış
     wind: Math.round(v(h.wind_speed_10m)), gust: Math.round(v(h.wind_gusts_10m)), humidity: Math.round(v(h.relative_humidity_2m, 50)),
     snow: v(h.snowfall) > 0 || SNOW_CODES.includes(code), code, conf: null, source: 'live',
+    now: c ? { time: c.time, temp: Math.round(c.temperature_2m), feels: Math.round(c.apparent_temperature ?? c.temperature_2m), mm: c.precipitation ?? 0,
+      wind: Math.round(c.wind_speed_10m ?? 0), gust: Math.round(c.wind_gusts_10m ?? 0), humidity: Math.round(c.relative_humidity_2m ?? 50),
+      code: c.weather_code ?? 0, snow: SNOW_CODES.includes(c.weather_code) } : null,
   };
 }
 
@@ -80,11 +89,66 @@ export async function getWeather(place) {
     const found = await findPlace(name);
     const w = await fetchPoint(found);
     const d = new Date();
-    return { place: found.label || found.name, ...w, fetchedAt: Date.now(), updated: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` };
+    return { place: found.label || found.name, lat: found.lat, lon: found.lon, admin1: found.admin1 || '', ...w,
+      fetchedAt: Date.now(), updated: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` };
   } catch (e) {
     if (e instanceof NotFound) throw e;                          // yazım hatası: kullanıcıya göster
     return { place: name, ...simPoint(name), offline: true };    // internet yok / servis kapalı: simüle veriye düş
   }
+}
+
+// GEZİ TAHMİNİ: gezi günleri için günlük tahmin. Gezi 16 günden uzaktaysa inRange: false döner (tahmin henüz yok).
+// worst = en zorlayıcı değerler (en düşük/yüksek sıcaklık, en yüksek yağış ve rüzgar): ekipman listesi bunlara göre çıkar.
+const HORIZON = 15;
+export async function getTripForecast(trip) {
+  const today = isoDate(new Date());
+  const last = addIso(today, HORIZON);
+  if (!trip || !trip.start || trip.start > last) return { inRange: false, days: [] };
+  const start = trip.start < today ? today : trip.start;
+  const end = (trip.end || trip.start) > last ? last : (trip.end || trip.start);
+  if (end < start) return { inRange: false, days: [], past: true };
+  try {
+    const p = trip.lat != null ? trip : await findPlace(trip.place);
+    const elev = p.elev != null ? `&elevation=${p.elev}` : '';
+    const data = await getJson(`${FORECAST_URL}?latitude=${p.lat}&longitude=${p.lon}${elev}`
+      + '&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_min,precipitation_probability_max,precipitation_sum,snowfall_sum,wind_speed_10m_max,wind_gusts_10m_max'
+      + `&timezone=auto&start_date=${start}&end_date=${end}`);
+    const d = data.daily; if (!d || !d.time || !d.time.length) throw new Error('Gezi tahmini alınamadı');
+    const at = (a, i, def = 0) => (a && a[i] != null ? a[i] : def);
+    const days = d.time.map((date, i) => {
+      const code = at(d.weather_code, i), tmin = Math.round(at(d.temperature_2m_min, i)), tmax = Math.round(at(d.temperature_2m_max, i));
+      return { date, code, tmin, tmax, temp: tmax >= 28 ? tmax : Math.round((tmin + tmax) / 2), feels: Math.round(at(d.apparent_temperature_min, i, tmin)),
+        rain: Math.round(at(d.precipitation_probability_max, i)), mm: Math.round(at(d.precipitation_sum, i) * 10) / 10,
+        wind: Math.round(at(d.wind_speed_10m_max, i)), gust: Math.round(at(d.wind_gusts_10m_max, i)), humidity: 50,
+        snow: at(d.snowfall_sum, i) > 0 || SNOW_CODES.includes(code) };
+    });
+    const max = (k) => Math.max(...days.map((x) => x[k])), min = (k) => Math.min(...days.map((x) => x[k]));
+    const worst = { tmin: min('tmin'), tmax: max('tmax'), temp: min('temp'), feels: min('feels'), rain: max('rain'), mm: max('mm'),
+      wind: max('wind'), gust: max('gust'), humidity: 50, snow: days.some((x) => x.snow), code: max('code') };
+    return { inRange: true, days, worst, partial: start !== trip.start || end !== (trip.end || trip.start), fetchedAt: Date.now() };
+  } catch (e) {
+    if (e instanceof NotFound) throw e;
+    return { inRange: false, days: [], offline: true };
+  }
+}
+const isoDate = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+const addIso = (s, n) => { const [y, m, dd] = s.split('-').map(Number); return isoDate(new Date(y, m - 1, dd + n)); };
+
+// Gezi günlerinin her biri için uygunluk; en kötüsü geziyi temsil eder.
+export function tripVerdict(sportId, days) {
+  const order = { ok: 0, warn: 1, bad: 2 };
+  return days.map((x) => verdict(sportId, x)).reduce((a, b) => (order[b.level] > order[a.level] ? b : a), { level: 'ok', text: 'Koşullar uygun' });
+}
+
+// ANLIK DEĞİŞİM: aynı konumun iki ölçümü arasında listeyi etkileyebilecek bir fark var mı? (sıcaklık 3°, yağış 20 puan, rüzgar 10 km/s, kar)
+export function diffWeather(a, b) {
+  if (!a || !b || a.offline || b.offline) return [];
+  const out = [];
+  if (Math.abs(b.temp - a.temp) >= 3) out.push(`sıcaklık ${a.temp}° → ${b.temp}°`);
+  if (Math.abs(b.rain - a.rain) >= 20) out.push(`yağış %${a.rain} → %${b.rain}`);
+  if (Math.abs(b.wind - a.wind) >= 10) out.push(`rüzgar ${a.wind} → ${b.wind} km/s`);
+  if (!!a.snow !== !!b.snow) out.push(b.snow ? 'kar bekleniyor' : 'kar beklentisi kalktı');
+  return out;
 }
 
 export const wIcon = (p) => (p.snow ? '❄️' : p.code >= 95 ? '⛈️' : p.rain >= 50 ? '🌧️' : p.wind >= 30 ? '💨' : p.temp >= 28 ? '🔥' : p.rain >= 25 ? '⛅' : '☀️');
