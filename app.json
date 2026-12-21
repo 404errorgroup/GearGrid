@@ -13,10 +13,8 @@
     "android": {
       "package": "com.team404found.geargrid",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/android-icon-foreground.png"
       }
     },
     "web": {
@@ -26,6 +24,16 @@
       "eas": {
         "projectId": "a5354e4e-4943-416a-b2ec-9be4a50cf143"
       }
-    }
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "backgroundColor": "#0F1512"
+        }
+      ]
+    ]
   }
 }

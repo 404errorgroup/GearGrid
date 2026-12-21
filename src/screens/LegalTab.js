@@ -4,6 +4,8 @@ import { Trash2 } from 'lucide-react-native';
 import { C, ui } from '../theme';
 import { INTERACTIONS } from '../health';
 
+import { KVKK } from '../kvkk';
+
 const SECTIONS = [
   ['Sağlık uyarısı', `GearGrid bir öneri aracıdır, tıbbi tavsiye değildir. Doktoruna danış. Uygulamada ${INTERACTIONS} spor-sağlık eşleşmesi tanımlıdır.`],
   ['Verilerin ve gizlilik', 'Misafir modunda veriler yalnızca bu cihazda kalır. Google ile girişte gezilerin ve profilin hesabına kaydedilir. Kan grubu ve hastalık bilgileri yalnızca açık rıza verirsen kaydedilir; rızanı Sağlık sekmesinden geri çekebilirsin.'],
@@ -21,6 +23,12 @@ export default function LegalTab({ app }) {
             <Text style={ui.cardTitle}>{title}</Text>
             <Text style={ui.muted}>{body}</Text>
           </View>
+        ))}
+      </View>
+      <View style={ui.card}>
+        <Text style={ui.cardTitle}>KVKK Aydınlatma Metni (taslak)</Text>
+        {KVKK.map(([title, body]) => (
+          <Text key={title} style={ui.muted}><Text style={{ fontWeight: '800' }}>{title}: </Text>{body}</Text>
         ))}
       </View>
       {google && (

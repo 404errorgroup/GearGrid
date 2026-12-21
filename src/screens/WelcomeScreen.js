@@ -1,12 +1,14 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView } from 'react-native';
+import React, { useState } from 'react';
+import { KVKK } from '../kvkk';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, ScrollView, Image } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Backpack, CloudSun, HeartPulse, CalendarSync, LogIn, UserRound } from 'lucide-react-native';
+import { CloudSun, HeartPulse, CalendarSync, LogIn, UserRound } from 'lucide-react-native';
 import { C, ui } from '../theme';
 
 // GİRİŞ EKRANI: ilk açılışta (ve çıkış yapınca) görünür. Google ile giriş ya da misafir olarak devam.
 export default function WelcomeScreen({ onGoogle, onGuest, busy, error }) {
   const insets = useSafeAreaInsets();
+  const [kvkk, setKvkk] = useState(false);
   const feature = (Icon, text, tag) => (
     <View style={s.feature}>
       <View style={s.fIcon}><Icon size={18} color={C.lime} /></View>
@@ -17,7 +19,7 @@ export default function WelcomeScreen({ onGoogle, onGuest, busy, error }) {
   return (
     <ScrollView contentContainerStyle={[s.wrap, { paddingTop: insets.top + 28, paddingBottom: insets.bottom + 24 }]} bounces={false}>
       <View style={{ gap: 10 }}>
-        <View style={s.logo}><Backpack size={30} color={C.onLime} /></View>
+        <Image source={require('../../assets/logo.png')} style={s.logo} accessibilityLabel="GearGrid logosu" />
         <Text style={s.brand}>GearGrid</Text>
         <Text style={s.tagline}>Hava, sağlık ve gezine göre akıllı spor çantası.</Text>
       </View>
@@ -38,6 +40,10 @@ export default function WelcomeScreen({ onGoogle, onGuest, busy, error }) {
         </TouchableOpacity>
         {!!error && <Text style={[ui.hint, { color: C.bad, textAlign: 'center' }]}>{error}</Text>}
         <Text style={[ui.hint, { textAlign: 'center', color: C.soft }]}>Misafir modunda verilerin yalnızca bu telefonda saklanır ve Google Takvim'e aktarma kullanılamaz.</Text>
+        <TouchableOpacity onPress={() => setKvkk(!kvkk)} accessibilityRole="button">
+          <Text style={[ui.hint, { textAlign: 'center', color: C.lime }]}>KVKK Aydınlatma Metni (taslak)</Text>
+        </TouchableOpacity>
+        {kvkk && KVKK.map(([title, body]) => <Text key={title} style={[ui.hint, { color: C.soft }]}>{title}: {body}</Text>)}
       </View>
     </ScrollView>
   );
@@ -45,7 +51,7 @@ export default function WelcomeScreen({ onGoogle, onGuest, busy, error }) {
 
 const s = StyleSheet.create({
   wrap: { flexGrow: 1, justifyContent: 'space-between', paddingHorizontal: 24, gap: 28 },
-  logo: { width: 60, height: 60, borderRadius: 18, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  logo: { width: 112, height: 112, marginBottom: 6 },
   brand: { color: C.text, fontSize: 40, fontWeight: '800', letterSpacing: -1.2 },
   tagline: { color: C.soft, fontSize: 17, lineHeight: 24, maxWidth: 300 },
   feature: { flexDirection: 'row', alignItems: 'center', gap: 12 },
