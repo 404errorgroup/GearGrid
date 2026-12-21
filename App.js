@@ -216,6 +216,8 @@ function Main() {
     let dead = false;
     (async () => {
       try {
+        const c = await supabase.rpc('cancel_account_deletion'); // yeniden giriş: bekleyen silme iptal
+        if (c.data === true && !dead) setSheet('restored');
         const r = await pullAll(uid);
         if (dead) return;
         const sigs = new Map(), known = new Set();
@@ -453,9 +455,15 @@ function Main() {
     } finally { setAuthBusy(false); }
   };
   const continueAsGuest = () => { setAuthError(''); setAccount({ type: 'guest', since: Date.now() }); setSheet('guest'); };
-  const signOut = () => {
+  // UNUTULMA HAKKI: silme isteğini kaydet, sonra çıkış yap ve bu cihazdaki verileri temizle.
+  const forgetMe = async () => {
+    const { error } = await supabase.rpc('request_account_deletion');
+    if (error) { setSheet('forgetError'); return; }
+    signOut(true);
+  };
+  const signOut = (forget) => {
     if (account && account.token) revokeToken(account.token);
-    const wipe = !!(account && account.type === 'google' && syncReady); // bulut kopyası güvendeyse ortak telefonda veri kalmasın
+    const wipe = !!(account && account.type === 'google' && (syncReady || forget === true)); // bulut kopyası güvendeyse ortak telefonda veri kalmasın
     if (account && account.type === 'google') signOutSupabase();
     syncRef.current = { sigs: new Map(), known: new Set() };
     setSyncReady(false); setSyncMsg('');
@@ -538,7 +546,7 @@ function Main() {
     settings, setSetting, notifOk, notifMsg, testNotify,
     // profil + hesap
     profile, setProfile, matches, newCond, setNewCond, addCond, healthNotes: health.notes, profileTab, setProfileTab, goProfile,
-    account, signInGoogle, authBusy, authError, askSignOut: () => setSheet('signout'),
+    account, signInGoogle, authBusy, authError, askSignOut: () => setSheet('signout'), askForget: () => setSheet('forget'),
     resetBag: () => updatePlan({ packed: {}, extras: [] }),
     exportTrips, gcal, gcalBusy, gcalMsg, openGuestCal: () => setSheet('guestCal'),
   };
@@ -571,9 +579,22 @@ function Main() {
           : [{ label: 'Misafir olarak devam et', onPress: continueAsGuest }, { label: 'Kapat', kind: 'ghost', onPress: () => setSheet(null) }]}>
         <Text style={[ui.text, { color: C.soft }]}>Bu sürümde Supabase ayarları eksik (src/config.js). Takım yöneticisine haber ver.</Text>
       </Sheet>
+      <Sheet visible={sheet === 'forget'} onClose={() => setSheet(null)} icon={<LogOut size={24} color={C.bad} />} tone={C.bad}
+        title="Hesabın silinsin mi?"
+        actions={[{ label: 'Evet, hesabımı sil', kind: 'danger', onPress: forgetMe }, { label: 'Vazgeç', kind: 'ghost', onPress: () => setSheet(null) }]}>
+        <Text style={[ui.text, { color: C.soft }]}>Şimdi çıkış yapılacak ve bu cihazdaki veriler temizlenecek. 7 gün içinde tekrar giriş yaparsan silme iptal olur. Yapmazsan hesabın ve buluttaki verilerin silinir. Google Takvim'ine aktarılan etkinlikler takviminde kalır.</Text>
+      </Sheet>
+      <Sheet visible={sheet === 'forgetError'} onClose={() => setSheet(null)} icon={<TriangleAlert size={24} color={C.warn} />} tone={C.warn}
+        title="Silme isteği gönderilemedi" actions={[{ label: 'Tamam', onPress: () => setSheet(null) }]}>
+        <Text style={[ui.text, { color: C.soft }]}>Hesabında hiçbir şey değişmedi. İnternetini kontrol edip tekrar dene.</Text>
+      </Sheet>
+      <Sheet visible={sheet === 'restored'} onClose={() => setSheet(null)} icon={<Info size={26} color={C.warn} />} tone={C.warn}
+        title="Tekrar hoş geldin" actions={[{ label: 'Tamam', onPress: () => setSheet(null) }]}>
+        <Text style={[ui.text, { color: C.soft }]}>Giriş yaptığın için hesap silme isteğin iptal edildi.</Text>
+      </Sheet>
       <Sheet visible={sheet === 'signout'} onClose={() => setSheet(null)} icon={<LogOut size={24} color={C.bad} />} tone={C.bad}
         title={isGoogle ? 'Çıkış yapılsın mı?' : 'Giriş ekranına dönülsün mü?'}
-        actions={[{ label: isGoogle ? 'Çıkış yap' : 'Giriş ekranına dön', kind: 'danger', onPress: signOut }, { label: 'Vazgeç', kind: 'ghost', onPress: () => setSheet(null) }]}>
+        actions={[{ label: isGoogle ? 'Çıkış yap' : 'Giriş ekranına dön', kind: 'danger', onPress: () => signOut() }, { label: 'Vazgeç', kind: 'ghost', onPress: () => setSheet(null) }]}>
         <Text style={[ui.text, { color: C.soft }]}>{isGoogle ? (syncReady ? "Gezilerin ve profilin hesabında saklı kalır, bu telefondan silinir. Tekrar giriş yapınca geri gelir. Google Takvim'e aktardığın geziler takviminde kalır." : "Bulutla eşitlenmemiş değişiklikler bu telefonda kalır. Google Takvim'e aktardığın geziler takviminde kalır.") : 'Gezilerin, çantan ve sağlık bilgilerin bu telefonda kalır.'}</Text>
       </Sheet>
     </>

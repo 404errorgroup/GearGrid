@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, TextInput, Switch, Image, StyleSheet } from 'react-native';
-import { X, Plus, HeartPulse, UserCog, Settings, Droplet, Pencil, ShieldCheck, Lock, LogIn, LogOut, UserRound, Bell, Backpack, Info } from 'lucide-react-native';
+import { X, Plus, HeartPulse, UserCog, Settings, Droplet, Pencil, ShieldCheck, Lock, LogIn, LogOut, UserRound, Bell, Backpack, Info, Scale } from 'lucide-react-native';
 import { C, ui, LVL, shortName } from '../theme';
-import { SUGGEST, INTERACTIONS } from '../health';
+import LegalTab from './LegalTab';
+import { SUGGEST } from '../health';
 import { fmtStamp } from '../trips';
 import GoogleCalendarCard from '../components/GoogleCalendarCard';
 
 const BLOODS = ['A Rh+', 'A Rh-', 'B Rh+', 'B Rh-', 'AB Rh+', 'AB Rh-', '0 Rh+', '0 Rh-'];
-const SUBTABS = [['health', 'Sağlık', HeartPulse], ['account', 'Hesap', UserCog], ['settings', 'Ayarlar', Settings]];
+const SUBTABS = [['health', 'Sağlık', HeartPulse], ['account', 'Hesap', UserCog], ['settings', 'Ayarlar', Settings], ['legal', 'Yasal', Scale]];
 const initials = (name) => (name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toLocaleUpperCase('tr-TR');
 
 // PROFİL SEKMESİ: üstte hesap kartı, altında Sağlık / Hesap / Ayarlar alt sekmeleri.
@@ -47,6 +48,7 @@ export default function ProfileScreen({ app }) {
       {profileTab === 'health' && <HealthTab app={app} />}
       {profileTab === 'account' && <AccountTab app={app} />}
       {profileTab === 'settings' && <SettingsTab app={app} />}
+      {profileTab === 'legal' && <LegalTab app={app} />}
     </View>
   );
 }
@@ -120,7 +122,6 @@ function HealthTab({ app }) {
           ))}
         </View>
       )}
-      <Text style={ui.hint}>{INTERACTIONS} spor-sağlık eşleşmesi tanımlı. GearGrid bir öneri aracıdır, tıbbi tavsiye değildir. Doktoruna danış.</Text>
     </View>
   );
 }
@@ -240,7 +241,7 @@ function AccountTab({ app }) {
     <View style={{ gap: 14 }}>
       <View style={ui.card}>
         <View style={ui.row}><ShieldCheck size={18} color={C.lime} /><Text style={ui.cardTitle}>Google hesabı</Text></View>
-        <Text style={ui.muted}>Google ile giriş yapıldı{account.since ? ` · ${fmtStamp(account.since)}` : ''}. Şifren GearGrid'e hiç gelmez; uygulama yalnızca adını, e-postanı ve profil fotoğrafını görür.</Text>
+        <Text style={ui.muted}>Google ile giriş yapıldı{account.since ? ` · ${fmtStamp(account.since)}` : ''}.</Text>
       </View>
       <GoogleCalendarCard app={app} />
       <TouchableOpacity style={ui.ghostBtn} onPress={askSignOut} accessibilityLabel="Çıkış yap">
@@ -305,7 +306,6 @@ function SettingsTab({ app }) {
         <Text style={st.detail}>Versiyon: 8.0 Demo</Text>
         <Text style={st.detail}>Hesap: {account && account.type === 'google' ? `Google (${account.email})` : 'Misafir'}</Text>
         <Text style={st.detail}>Motor: GearGrid Smart Inventory Manager</Text>
-        <Text style={st.detail}>Veri: Open-Meteo (hava, polen, hava kalitesi) · Wikipedia (gezilecek yerler) · Google Takvim (aktarma)</Text>
       </View>
     </View>
   );
