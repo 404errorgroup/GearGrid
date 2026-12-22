@@ -4,12 +4,10 @@ Doğa sporları için gezi planlama uygulaması: kamp, ultra trail, yamaç para�
 
 **Canlı site:** https://geargrid-canli.vercel.app
 
-<!-- GIF'ler hazır olunca bu bloğu açın: dosyaları docs/gifler/ klasörüne koyun.
 ## Uygulamadan görüntüler
 | Ana ekran | Gezi planı | Çanta (sürükle-bırak) |
 |---|---|---|
 | ![Ana ekran](docs/gifler/ana-ekran.gif) | ![Gezi](docs/gifler/gezi.gif) | ![Çanta](docs/gifler/canta.gif) |
--->
 
 ## Özellikler
 - **Hava durumuna göre ekipman:** Open-Meteo'dan canlı veri, 10 dakikada bir yenilenir; sıcaklık, yağış, rüzgar ve kara göre liste değişir.
