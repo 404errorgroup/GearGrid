@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "369595518634",
+    "project_id": "geargrid-7849a",
+    "storage_bucket": "geargrid-7849a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:369595518634:android:2c5678a9408f029041cad3",
+        "android_client_info": {
+          "package_name": "com.team404found.geargrid"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDbtIaSIz6w6CNF47hybpDg1U4Y5eMSm7s"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
