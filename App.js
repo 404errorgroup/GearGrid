@@ -11,7 +11,7 @@ import { getWeather, getTripForecast, tripVerdict, verdict, diffWeather, geocode
 import { matchConditions, healthFor } from './src/health';
 import { precautionsFor, getAir } from './src/precautions';
 import { getSights } from './src/sights';
-import { notifyNow, scheduleTripReminder, cancelReminder, ensurePermission, notifySupported } from './src/notify';
+import { notifyNow, scheduleTripReminder, cancelReminder, ensurePermission, notifySupported, registerPush, unregisterPush } from './src/notify';
 import { EXTRAS, newId, monthsBetween, fmtRange } from './src/trips';
 import { startGoogle, signOutSupabase, accountFromUser, inspectToken, googleConfigured, hasCalendarAccess, revokeToken, completeWebAuth, AuthCancelled, NotConfigured, CAL_SCOPE } from './src/auth';
 import { supabase } from './src/supabase';
@@ -230,6 +230,9 @@ function Main() {
     })();
     return () => { dead = true; };
   }, [loaded, uid]);
+
+  // UZAKTAN BİLDİRİM: giriş yapılınca (ve hava bildirimi ayarı değişince) telefonun adresi sunucuya kaydedilir.
+  useEffect(() => { if (syncReady && uid) registerPush(supabase, settings.notifyWeather); }, [syncReady, uid, settings.notifyWeather]);
 
   // BULUTA YAZMA: değişiklikten 1,2 sn sonra yalnızca değişen geziler yazılır, silinenler bulutta da silinir.
   useEffect(() => {
@@ -464,7 +467,7 @@ function Main() {
   const signOut = (forget) => {
     if (account && account.token) revokeToken(account.token);
     const wipe = !!(account && account.type === 'google' && (syncReady || forget === true)); // bulut kopyası güvendeyse ortak telefonda veri kalmasın
-    if (account && account.type === 'google') signOutSupabase();
+    if (account && account.type === 'google') unregisterPush(supabase).finally(() => signOutSupabase());
     syncRef.current = { sigs: new Map(), known: new Set() };
     setSyncReady(false); setSyncMsg('');
     if (wipe) {

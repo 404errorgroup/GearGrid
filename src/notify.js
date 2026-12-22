@@ -59,3 +59,23 @@ export async function cancelReminder(id) {
   const n = mod(); if (!n || !id) return;
   try { await n.cancelScheduledNotificationAsync(id); } catch (e) { /* zaten silinmiş olabilir */ }
 }
+
+// UZAKTAN BİLDİRİM: telefonun push adresini Supabase'e kaydeder; sunucu hava değişince bu adrese bildirim yollar.
+let TOKEN = null;
+export async function registerPush(db, weather) {
+  const n = mod(); if (!n) return;
+  try {
+    if (weather && !(await ensurePermission())) return;
+    if (!(await n.getPermissionsAsync()).granted) return;
+    if (!TOKEN) {
+      let projectId;
+      try { const C = require('expo-constants').default; projectId = C.expoConfig?.extra?.eas?.projectId ?? C.easConfig?.projectId; } catch (e) { /* proje kimliği kendiliğinden bulunur */ }
+      TOKEN = (await n.getExpoPushTokenAsync(projectId ? { projectId } : undefined)).data;
+    }
+    await db.rpc('register_device', { p_token: TOKEN, p_weather: !!weather });
+  } catch (e) { /* bildirim kaydı başarısızsa uygulama çalışmaya devam eder */ }
+}
+export async function unregisterPush(db) {
+  if (!TOKEN) return;
+  try { await db.rpc('unregister_device', { p_token: TOKEN }); } catch (e) { /* çıkışı engellemesin */ }
+}
