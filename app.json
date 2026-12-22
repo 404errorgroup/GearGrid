@@ -34,6 +34,12 @@
           "backgroundColor": "#0F1512"
         }
       ]
-    ]
+    ],
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/a5354e4e-4943-416a-b2ec-9be4a50cf143"
+    }
   }
 }
