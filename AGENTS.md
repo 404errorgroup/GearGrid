@@ -1,41 +1,30 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+Expo / React Native mobil uygulaması (düz JavaScript). Mobil öncelikli düşün, web çıktısı da aynı kodla çalışır.
 
-## Expo has changed — do not trust your training data
+## Bu proje hakkında
+- Kod `App.js` + `src/` içindedir. **Expo Router ve TypeScript kullanılmaz**; `npx tsc` ya da `src/app/` yoktur.
+- Backend Supabase'dir (Auth, Postgres, `supabase/functions/hava-bildirimi`). Web Vercel'de (GitHub'dan otomatik), APK EAS ile derlenir.
+- Yapı ve kurulum için `README.md`'ye bak.
 
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
+## Expo sürekli değişir, eğitim verine güvenme
+1. `package.json`'daki `expo` sürümüne bak.
+2. Eşleşen dokümanı oku: `https://docs.expo.dev/versions/v<major>.0.0/`
+3. Diğer her şey için https://docs.expo.dev/llms.txt dizininden ilgili sayfaya git; hafızadan cevap verme.
 
-1. Read the major version of the `expo` package in `package.json`.
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
-
-## Commands
-
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
-
+## Komutlar
 ```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
+npx expo install <paket>   # npm install yerine HER ZAMAN bunu kullan (SDK uyumlu sürüm)
+npx expo start --web       # yerel geliştirme: http://localhost:8081
+npx expo-doctor            # bağımlılık ve ayar kontrolü
+eas build -p android --profile preview
+eas update --channel preview --environment preview --message "..."
 ```
+`ios/` ve `android/` klasörleri yoktur, elle oluşturma. Yerel ayarlar `app.json` ve config plugin'lerle yapılır. Yerel kod (yeni paket, bildirim ayarı) değişirse yeni APK gerekir; yalnız JS ve metin değişikliği `eas update` ile gider.
 
-Run lint and typecheck before declaring any task done.
-
-## Navigation & Routing
-
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
-
-## Building with EAS
-
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
-
-## Rules
-
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+## Kurallar
+- **Sır asla koda, repoya ya da sohbete girmez:** `service_role`, Google Client secret, Firebase servis hesabı anahtarı, `CRON_KEY`. Herkese açık (publishable) anahtar `src/config.js`'te kalabilir.
+- Yeni Supabase tablosu: RLS aç, yalnızca kendi satırına politika yaz ve `grant` ver (Supabase otomatik yetki vermez, aksi halde 42501 hatası).
+- Sağlık verisi (kan grubu, hastalık) yalnızca `profile.consentAt` varsa buluta gider; veritabanı da bunu zorunlu kılar. Bu kuralı bozma.
+- Eşitleme yerel önceliklidir (`src/sync.js`); gezinin id'si veritabanında `client_id`'dir.
+- Hesap silme ve bildirim fonksiyonları SQL'de durur (`supabase/003`, `004`); değişirse dosyayı da güncelle.
+- Yasal metinler (`src/kvkk.js`, `src/screens/LegalTab.js`) taslaktır; değiştirirsen hukukçuya sorulması gerektiğini belirt.
+- Kullanıcıya Türkçe, adım adım ve sade anlat.
