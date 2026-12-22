@@ -57,15 +57,8 @@ Uzaktan bildirim için `google-services.json` (Firebase, repoda) ve Expo'ya yük
 | `supabase/` | SQL dosyaları ve `hava-bildirimi` Edge Function |
 
 ## Supabase kurulumu
-Tablolar (`profiles`, `trips`) ve temel politikalar için `001_init.sql` ve `002_profiles_insert_policy.sql` proje sahibinde durur; bu depoda yoktur. Sonrasında sırayla `supabase/003_hesap_silme.sql` ve `supabase/004_bildirim.sql` çalıştırılır.
+Yeni (boş) bir projede SQL Editor'de sırayla çalıştırın: `supabase/001_init.sql`, `002_profiles_insert_policy.sql`, `003_hesap_silme.sql`, `004_bildirim.sql`. Gerekli GRANT'ler bu dosyaların içindedir.
 
-Supabase yeni tablolara otomatik yetki vermez. Yeni ortamda şunlar da gerekir:
-```sql
-grant select, insert, update, delete on public.trips to authenticated;
-grant select, insert, update on public.profiles to authenticated;
-grant select, insert, update, delete on public.device_tokens, public.trip_forecasts to service_role;
-grant select on public.trips to service_role;
-```
 `hava-bildirimi` fonksiyonu: Edge Functions'a yapıştırılır, "Verify JWT" kapatılır, `CRON_KEY` adlı bir secret eklenir. `004_bildirim.sql` içindeki `BURAYA_SIFRE` aynı değerle değiştirilir. **Bu değeri ve hiçbir `service_role` anahtarını repoya koyma.**
 
 Auth > URL Configuration: Site URL `https://geargrid-canli.vercel.app`; Redirect URLs `https://geargrid-canli.vercel.app`, `http://localhost:8081`, `geargrid://**`.

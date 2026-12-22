@@ -35,3 +35,6 @@ select cron.schedule('geargrid-hava-bildirimi', '0 */3 * * *', $$
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-key', 'BURAYA_SIFRE'),
     body := '{}'::jsonb);
 $$);
+
+-- Edge Function (service_role) yetkileri
+grant select, insert, update, delete on public.device_tokens, public.trip_forecasts to service_role;
