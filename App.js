@@ -13,7 +13,7 @@ import { precautionsFor, getAir } from './src/precautions';
 import { getSights } from './src/sights';
 import { notifyNow, scheduleTripReminder, cancelReminder, ensurePermission, notifySupported, registerPush, unregisterPush } from './src/notify';
 import { EXTRAS, newId, monthsBetween, fmtRange } from './src/trips';
-import { startGoogle, signOutSupabase, accountFromUser, inspectToken, googleConfigured, hasCalendarAccess, revokeToken, completeWebAuth, AuthCancelled, NotConfigured, CAL_SCOPE } from './src/auth';
+import { startGoogle, signOutSupabase, accountFromUser, inspectToken, googleConfigured, hasCalendarAccess, revokeToken, completeWebAuth, AuthCancelled, NotConfigured, CAL_SCOPE, parseParams } from './src/auth';
 import { supabase } from './src/supabase';
 import { pullAll, pushTrips, pushProfile, mergeTrips, mergeProfile, tripFromRow, tripSig } from './src/sync';
 import { syncTrips, deleteEvent } from './src/gcal';
@@ -48,6 +48,14 @@ const FOCUS = { camping: ['feels', 'rain'], 'ultra-trail': ['feels', 'humidity']
 const TABS = [['home', 'Ana', House], ['trips', 'Geziler', Route], ['bag', 'Çanta', Backpack], ['calendar', 'Takvim', CalendarDays], ['profile', 'Profil', CircleUserRound]];
 // Web önizlemesinde Google giriş penceresi uygulamaya döndüğünde: o pencere yalnızca sonucu iletir, uygulamayı çizmez.
 const IS_AUTH_POPUP = Platform.OS === 'web' && typeof window !== 'undefined' && !!window.opener && /[?&#](access_token|error)=/.test(window.location.href);
+// Web: Google'dan iptal/hata ile dönüldüyse adreste ?error=… olur; mesajı açılışta bir kez okuruz.
+const RETURN_ERROR = (() => {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return '';
+  const p = parseParams(window.location.href);
+  if (!p.error) return '';
+  window.history.replaceState(null, '', window.location.pathname);
+  return p.error === 'access_denied' ? 'Giriş iptal edildi.' : 'Google ile giriş yapılamadı. Tekrar dene.';
+})();
 
 // Arka plan YALNIZCA seçilen sporun fotoğraflarından gelir (src/photos.js + varsa yerel dosya). Açılmayan adreste sıradaki denenir.
 const randomBg = (sportId) => {
@@ -107,7 +115,7 @@ function Main() {
   const [syncMsg, setSyncMsg] = useState('');
   const syncRef = useRef({ sigs: new Map(), known: new Set() }); // buluta yazılmış gezilerin parmak izi ve bilinen kimlikler
   const [authBusy, setAuthBusy] = useState(false);
-  const [authError, setAuthError] = useState('');
+  const [authError, setAuthError] = useState(RETURN_ERROR);
   const [sheet, setSheet] = useState(null); // 'guest' | 'guestCal' | 'notConfigured' | 'signout'
   const [profileTab, setProfileTab] = useState('health');
   const [gcal, setGcal] = useState({ calendarId: null, lastSync: null, count: 0 }); // Google Takvim aktarma bilgisi
@@ -454,7 +462,7 @@ function Main() {
       setSheet(null); // telefon: hesap onAuthStateChange ile gelir
     } catch (e) {
       if (e instanceof NotConfigured) setSheet('notConfigured');
-      else if (!(e instanceof AuthCancelled)) setAuthError(e.message || 'Google ile giriş yapılamadı.');
+      else setAuthError(e.message || 'Google ile giriş yapılamadı.'); // iptalde de mesaj görünür
     } finally { setAuthBusy(false); }
   };
   const continueAsGuest = () => { setAuthError(''); setAccount({ type: 'guest', since: Date.now() }); setSheet('guest'); };
