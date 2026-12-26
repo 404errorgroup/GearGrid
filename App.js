@@ -27,14 +27,13 @@ import ProfileScreen from './src/screens/ProfileScreen';
 import WelcomeScreen from './src/screens/WelcomeScreen';
 import Sheet, { Bullet } from './src/components/Sheet';
 
-LogBox.ignoreAllLogs(true); // geliştirme uyarı çubukları sunumda görünmesin (APK'da zaten yok)
-completeWebAuth(); // yalnızca web önizlemesi: Google giriş penceresi sonucu ana pencereye iletir
-const KEY = 'geargrid:v6', OLD_KEY = 'geargrid:v5'; // v5 = gezilerden önceki kayıt, ilk açılışta taşınır
-const DIMS = { home: 0.55, trips: 0.78, bag: 0.72, calendar: 0.78, profile: 0.82, welcome: 0.5 }; // fotoğrafın üstündeki karartma (0 = foto olduğu gibi)
-const DEFAULT_NAME = 'Kaan Yılmaz'; // eski demo varsayılanı; artık kullanılmaz, eski kayıtlarda boşa çevrilir
-const PENDING_KEY = 'geargrid:pendingExport'; // web'de Google'a gidip dönerken yarım kalan takvim aktarması
+LogBox.ignoreAllLogs(true);
+completeWebAuth();
+const KEY = 'geargrid:v6', OLD_KEY = 'geargrid:v5';
+const DIMS = { home: 0.55, trips: 0.78, bag: 0.72, calendar: 0.78, profile: 0.82, welcome: 0.5 };
+const DEFAULT_NAME = 'Kaan Yılmaz';
+const PENDING_KEY = 'geargrid:pendingExport';
 const EMPTY_PROFILE = { name: '', blood: null, conds: [], done: false, consentAt: null };
-// Eski kayıtlardaki uydurma varsayılanları temizle: kullanıcı hiç seçmediyse kan grubu 'A Rh+' DEĞİLDİR (belirtilmedi).
 const cleanProfile = (p) => ({
   ...EMPTY_PROFILE, ...p,
   name: p.name === DEFAULT_NAME ? '' : (p.name || ''),
@@ -42,13 +41,10 @@ const cleanProfile = (p) => ({
   conds: p.conds || [],
 });
 const DEFAULT_WEATHER = { temp: 15, rain: 0, wind: 0, snow: false };
-const REFRESH_MS = 10 * 60 * 1000; // anlık hava: uygulama açıkken 10 dakikada bir yenile
+const REFRESH_MS = 10 * 60 * 1000;
 const FOCUS = { camping: ['feels', 'rain'], 'ultra-trail': ['feels', 'humidity'], paragliding: ['wind', 'gust'], 'rock-climbing': ['rain', 'feels'] };
-// MENÜ ÇUBUĞU (altta): [kimlik, yazı, simge]
 const TABS = [['home', 'Ana', House], ['trips', 'Geziler', Route], ['bag', 'Çanta', Backpack], ['calendar', 'Takvim', CalendarDays], ['profile', 'Profil', CircleUserRound]];
-// Web önizlemesinde Google giriş penceresi uygulamaya döndüğünde: o pencere yalnızca sonucu iletir, uygulamayı çizmez.
 const IS_AUTH_POPUP = Platform.OS === 'web' && typeof window !== 'undefined' && !!window.opener && /[?&#](access_token|error)=/.test(window.location.href);
-// Web: Google'dan iptal/hata ile dönüldüyse adreste ?error=… olur; mesajı açılışta bir kez okuruz.
 const RETURN_ERROR = (() => {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return '';
   const p = parseParams(window.location.href);
@@ -57,7 +53,6 @@ const RETURN_ERROR = (() => {
   return p.error === 'access_denied' ? 'Giriş iptal edildi.' : 'Google ile giriş yapılamadı. Tekrar dene.';
 })();
 
-// Arka plan YALNIZCA seçilen sporun fotoğraflarından gelir (src/photos.js + varsa yerel dosya). Açılmayan adreste sıradaki denenir.
 const randomBg = (sportId) => {
   const list = sportId
     ? [...(LOCAL_PHOTOS[sportId] || []), ...(PHOTOS[sportId] || []).map((uri) => ({ uri }))]
@@ -66,10 +61,7 @@ const randomBg = (sportId) => {
   return { key: Date.now(), seed: (Math.random() * 1e9) | 0, srcs: list.slice(0, 4) };
 };
 
-// GENEL KATMANLAR (her sayfada, en arkada). assets/ klasörüne resim koyup ekleyebilirsin. İlk eleman en arkada.
-const LAYERS = [
-  // { source: require('./assets/images.png'), style: { position: 'absolute', bottom: 0, width: '100%', height: 300 } },
-];
+const LAYERS = [];
 function BackgroundLayers() {
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -78,7 +70,6 @@ function BackgroundLayers() {
   );
 }
 
-// Fotoğraf tüm sayfayı kaplar. Yüklenince yumuşakça belirir; adres açılmazsa sıradaki denenir; hepsi başarısızsa çizilen sahne gösterilir.
 function Backdrop({ bg, sportId }) {
   const fadeIn = useRef(new Animated.Value(0)).current;
   const [i, setI] = useState(0);
@@ -103,27 +94,25 @@ function Main() {
   const insets = useSafeAreaInsets();
   const [loaded, setLoaded] = useState(false);
   const [tab, setTab] = useState('home');
-  // PLAN: aktif gezi varsa onun bilgileri, yoksa "hızlı mod" (quick). Çanta, spor ve konum hep plandan okunur.
   const [quick, setQuick] = useState({ sportId: null, place: 'Babadağ', packed: {}, extras: [] });
   const [trips, setTrips] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [profile, setProfile] = useState(EMPTY_PROFILE);
-  // HESAP: null = henüz seçilmedi (giriş ekranı) · { type: 'guest' } · { type: 'google', uid, sub, name, email, picture, token, scopes, expiresAt }
   const [account, setAccount] = useState(null);
-  const [authReady, setAuthReady] = useState(false); // Supabase oturumu okunana kadar giriş ekranı gösterilmez
-  const [syncReady, setSyncReady] = useState(false); // buluttan ilk çekme bitti, değişiklikler artık buluta yazılır
+  const [authReady, setAuthReady] = useState(false);
+  const [syncReady, setSyncReady] = useState(false);
   const [syncMsg, setSyncMsg] = useState('');
-  const syncRef = useRef({ sigs: new Map(), known: new Set() }); // buluta yazılmış gezilerin parmak izi ve bilinen kimlikler
+  const syncRef = useRef({ sigs: new Map(), known: new Set() });
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState(RETURN_ERROR);
-  const [sheet, setSheet] = useState(null); // 'guest' | 'guestCal' | 'notConfigured' | 'signout'
+  const [sheet, setSheet] = useState(null);
   const [profileTab, setProfileTab] = useState('health');
-  const [gcal, setGcal] = useState({ calendarId: null, lastSync: null, count: 0 }); // Google Takvim aktarma bilgisi
+  const [gcal, setGcal] = useState({ calendarId: null, lastSync: null, count: 0 });
   const [gcalBusy, setGcalBusy] = useState(false);
   const [gcalMsg, setGcalMsg] = useState(null);
   const [settings, setSettings] = useState({ notifyTrips: true, notifyWeather: true });
   const [notifMsg, setNotifMsg] = useState('');
-  const [tripView, setTripView] = useState({ mode: 'list' }); // Geziler sekmesi: list | new | detail
+  const [tripView, setTripView] = useState({ mode: 'list' });
   const [bg, setBg] = useState(() => randomBg(null));
   const [placeDraft, setPlaceDraft] = useState('Babadağ');
   const [weather, setWeather] = useState(null);
@@ -132,8 +121,8 @@ function Main() {
   const [wError, setWError] = useState('');
   const [tripWx, setTripWx] = useState(null);
   const [air, setAir] = useState(null);
-  const [change, setChange] = useState(null); // son anlık hava değişimi { text, time }
-  const [sights, setSights] = useState({}); // gezi id -> { loading, items, source }
+  const [change, setChange] = useState(null);
+  const [sights, setSights] = useState({});
   const [newCond, setNewCond] = useState('');
   const dim = useRef(new Animated.Value(DIMS.home)).current;
   const timer = useRef(null);
@@ -150,7 +139,6 @@ function Main() {
     else setQuick(apply);
   };
 
-  // KAYIT: telefonda saklanır (AsyncStorage). Eski sürümün (v5) kaydı ilk açılışta hızlı moda taşınır.
   useEffect(() => {
     (async () => {
       try {
@@ -161,7 +149,7 @@ function Main() {
           setTrips(d.trips || []); setActiveId(d.activeId || null);
           if (d.profile) setProfile(cleanProfile(d.profile));
           if (d.settings) setSettings((x) => ({ ...x, ...d.settings }));
-          if (d.account && d.account.type === 'guest') setAccount(d.account); // Google hesabı Supabase oturumundan gelir
+          if (d.account && d.account.type === 'guest') setAccount(d.account);
           if (d.gcal) setGcal((x) => ({ ...x, ...d.gcal }));
           const p = (d.trips || []).find((t) => t.id === d.activeId) || d.quick;
           if (p) { setPlaceDraft(p.place || 'Babadağ'); if (p.sportId) setBg(randomBg(p.sportId)); }
@@ -174,17 +162,16 @@ function Main() {
             if (d.sportId) setBg(randomBg(d.sportId));
           }
         }
-      } catch (e) { /* bozuk kayıt: varsayılanlarla devam */ } finally { setLoaded(true); }
+      } catch (e) {} finally { setLoaded(true); }
     })();
     return () => clearTimeout(timer.current);
   }, []);
   useEffect(() => {
     if (!loaded) return;
-    const acc = account && account.type === 'guest' ? account : null; // Google hesabı telefona yazılmaz; oturum Supabase'de
+    const acc = account && account.type === 'guest' ? account : null;
     AsyncStorage.setItem(KEY, JSON.stringify({ quick, trips, activeId, profile, settings, account: acc, gcal })).catch(() => {});
   }, [loaded, quick, trips, activeId, profile, settings, account, gcal]);
 
-  // SUPABASE OTURUMU: giriş/çıkış/sayfa yenileme. Google erişim anahtarı (takvim için) yalnızca bellekte tutulur.
   useEffect(() => {
     let alive = true;
     const apply = (event, session) => {
@@ -207,7 +194,6 @@ function Main() {
       }
       if (event === 'INITIAL_SESSION') setAuthReady(true);
     };
-    // Supabase belgesi: bu geri çağrının içinde başka Supabase çağrısı beklenmez; setTimeout ile dışarı alıyoruz.
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'TOKEN_REFRESHED') return;
       setTimeout(() => { if (alive) apply(event, session); }, 0);
@@ -216,7 +202,6 @@ function Main() {
     return () => { alive = false; clearTimeout(fallback); data.subscription.unsubscribe(); };
   }, []);
 
-  // BULUTTAN ÇEKME: Google ile giriş yapılınca (ve uygulama açılınca) gezi ve profil buluttan gelir; yalnızca telefonda olan veriler bulut kopyasına eklenir.
   const uid = account && account.type === 'google' ? account.uid : null;
   useEffect(() => {
     setSyncReady(false);
@@ -224,7 +209,7 @@ function Main() {
     let dead = false;
     (async () => {
       try {
-        const c = await supabase.rpc('cancel_account_deletion'); // yeniden giriş: bekleyen silme iptal
+        const c = await supabase.rpc('cancel_account_deletion');
         if (c.data === true && !dead) setSheet('restored');
         const r = await pullAll(uid);
         if (dead) return;
@@ -239,10 +224,8 @@ function Main() {
     return () => { dead = true; };
   }, [loaded, uid]);
 
-  // UZAKTAN BİLDİRİM: giriş yapılınca (ve hava bildirimi ayarı değişince) telefonun adresi sunucuya kaydedilir.
   useEffect(() => { if (syncReady && uid) registerPush(supabase, settings.notifyWeather); }, [syncReady, uid, settings.notifyWeather]);
 
-  // BULUTA YAZMA: değişiklikten 1,2 sn sonra yalnızca değişen geziler yazılır, silinenler bulutta da silinir.
   useEffect(() => {
     if (!syncReady || !uid) return undefined;
     const h = setTimeout(async () => {
@@ -268,8 +251,6 @@ function Main() {
     return () => clearTimeout(h);
   }, [profile, syncReady, uid]);
 
-  // ANLIK HAVA (Open-Meteo). Konum değişince ve 10 dakikada bir yeniden çeker. Aynı konumda belirgin bir değişim olursa
-  // "Hava değişti" bandı çıkar ve (açıksa) bildirim gönderilir.
   const wRef = useRef(null); wRef.current = weather;
   const sportRef = useRef(null); sportRef.current = sportId;
   const settingsRef = useRef(settings); settingsRef.current = settings;
@@ -277,7 +258,7 @@ function Main() {
   useEffect(() => {
     let live = true; setWLoading(true); setWError('');
     const samePlace = lastPlace.current === place; lastPlace.current = place;
-    if (!samePlace) setChange(null); // başka konuma geçildi: eski konumun değişim bandı kalmasın
+    if (!samePlace) setChange(null);
     getWeather(place).then((w) => {
       if (!live || !w) return;
       const prev = wRef.current;
@@ -305,7 +286,6 @@ function Main() {
     return () => { clearInterval(id); sub.remove(); };
   }, []);
 
-  // GEZİ TAHMİNİ: aktif gezinin günleri için (16 gün içindeyse).
   useEffect(() => {
     if (!active) { setTripWx(null); return undefined; }
     let live = true;
@@ -316,7 +296,6 @@ function Main() {
     return () => { live = false; };
   }, [activeId, active && active.place, active && active.start, active && active.end, active && active.lat, wTick]);
 
-  // CANLI POLEN + HAVA KALİTESİ + UV: gezinin ya da hızlı moddaki konumun koordinatı için.
   const coords = active && active.lat != null ? active : weather && weather.lat != null ? weather : null;
   const coordKey = coords ? `${coords.lat.toFixed(2)},${coords.lon.toFixed(2)}` : '';
   useEffect(() => {
@@ -326,7 +305,6 @@ function Main() {
     return () => { live = false; };
   }, [coordKey, wTick]);
 
-  // LİSTE: spor + hava (gezide gezi günlerinin en zorlayıcı değerleri) + sağlık + bölge/alerji önlemleri + ekstralar
   const sport = SPORTS.find((x) => x.id === sportId);
   const limit = sport ? sport.limit : 0;
   const tripIn = !!(active && tripWx && tripWx.id === active.id && tripWx.inRange && tripWx.worst);
@@ -354,12 +332,11 @@ function Main() {
   const advice = sport ? weightAdvice(sport, st.weight) : null;
   const sportVerdict = sport ? (tripIn ? tripVerdict(sportId, tripWx.days) : weather ? verdict(sportId, weather) : null) : null;
 
-  // EYLEMLER
   const fade = (v) => Animated.timing(dim, { toValue: v, duration: 300, useNativeDriver: true }).start();
   const goTab = (id) => { clearTimeout(timer.current); fade(DIMS[id]); setTab(id); };
   const pickSport = (id) => {
     clearTimeout(timer.current); updatePlan({ sportId: id }); setBg(randomBg(id)); fade(0.3);
-    timer.current = setTimeout(() => { setTab('bag'); fade(DIMS.bag); }, 1000); // spora dokununca ~1 sn sonra Çanta
+    timer.current = setTimeout(() => { setTab('bag'); fade(DIMS.bag); }, 1000);
   };
   const resetSport = () => { clearTimeout(timer.current); updatePlan({ sportId: null }); };
   const submitPlace = () => { Keyboard.dismiss(); const v = placeDraft.trim(); if (!v) return; if (v === place) setWTick((n) => n + 1); else updatePlan({ place: v }); };
@@ -374,7 +351,6 @@ function Main() {
     setProfile((p) => ({ ...p, conds: [...p.conds, v] })); setNewCond('');
   };
 
-  // Konum doğrulama: bulunamazsa hata; internet yoksa doğrulanmamış konumla devam (tahmin ve öneriler internet gelince çıkar).
   const geocodeSafe = async (name) => {
     try { return await geocode(name); } catch (e) {
       if (e instanceof NotFound) throw e;
@@ -399,7 +375,6 @@ function Main() {
   const exitTrip = () => { setActiveId(null); setPlaceDraft(quick.place); setTripView({ mode: 'list' }); };
   const deleteTrip = (id) => {
     const t = trips.find((x) => x.id === id); if (t && t.reminderId) cancelReminder(t.reminderId);
-    // Google Takvim'deki etkinliği de kaldır (oturum açıksa; değilse bir sonraki toplu aktarmada kaldırılır)
     if (t && t.gcalEventId && gcal.calendarId && account && account.type === 'google' && account.token && account.expiresAt > Date.now()) {
       deleteEvent(account.token, gcal.calendarId, t.gcalEventId);
     }
@@ -420,7 +395,6 @@ function Main() {
     return { ...x, sights: has ? x.sights.filter((y) => y.id !== sight.id) : [...(x.sights || []), { id: sight.id, title: sight.title, lat: sight.lat, lon: sight.lon }] };
   }));
 
-  // BİLDİRİMLER
   const notifOk = notifySupported();
   const denied = 'Bildirim izni verilmedi. Telefon ayarlarından Expo Go için bildirimlere izin ver.';
   const setReminder = async (trip, on) => {
@@ -438,7 +412,7 @@ function Main() {
     if (v && !(await ensurePermission())) { setNotifMsg(notifOk ? denied : 'Bildirimler telefonda (Expo Go) çalışır.'); return; }
     setNotifMsg('');
     setSettings((x) => ({ ...x, [k]: v }));
-    if (k === 'notifyTrips') { // kapatınca kurulu hatırlatıcıları iptal et, açınca gelecekteki geziler için kur
+    if (k === 'notifyTrips') {
       for (const t of trips) {
         if (!v && t.reminderId) { await cancelReminder(t.reminderId); setTrips((ts) => ts.map((x) => (x.id === t.id ? { ...x, reminderId: null } : x))); }
         if (v && !t.reminderId) { const id = await scheduleTripReminder(t); if (id) setTrips((ts) => ts.map((x) => (x.id === t.id ? { ...x, reminderId: id } : x))); }
@@ -451,22 +425,20 @@ function Main() {
     setNotifMsg('Test bildirimi gönderildi.');
   };
 
-  // HESAP: Google ile giriş / misafir / çıkış
   const signInGoogle = async () => {
     if (!googleConfigured()) { setSheet('notConfigured'); return; }
     setAuthBusy(true); setAuthError('');
     try {
       const r = await startGoogle({});
-      if (r.redirecting) return; // web: sayfa Google'a gidiyor, dönünce oturum kendiliğinden kurulur
+      if (r.redirecting) return;
       if (sheet === 'guestCal') setGcalMsg({ ok: true, text: "Google ile giriş yapıldı. Şimdi \"Google Takvim'e aktar\" düğmesine dokunabilirsin." });
-      setSheet(null); // telefon: hesap onAuthStateChange ile gelir
+      setSheet(null);
     } catch (e) {
       if (e instanceof NotConfigured) setSheet('notConfigured');
-      else setAuthError(e.message || 'Google ile giriş yapılamadı.'); // iptalde de mesaj görünür
+      else setAuthError(e.message || 'Google ile giriş yapılamadı.');
     } finally { setAuthBusy(false); }
   };
   const continueAsGuest = () => { setAuthError(''); setAccount({ type: 'guest', since: Date.now() }); setSheet('guest'); };
-  // UNUTULMA HAKKI: silme isteğini kaydet, sonra çıkış yap ve bu cihazdaki verileri temizle.
   const forgetMe = async () => {
     const { error } = await supabase.rpc('request_account_deletion');
     if (error) { setSheet('forgetError'); return; }
@@ -474,7 +446,7 @@ function Main() {
   };
   const signOut = (forget) => {
     if (account && account.token) revokeToken(account.token);
-    const wipe = !!(account && account.type === 'google' && (syncReady || forget === true)); // bulut kopyası güvendeyse ortak telefonda veri kalmasın
+    const wipe = !!(account && account.type === 'google' && (syncReady || forget === true));
     if (account && account.type === 'google') unregisterPush(supabase).finally(() => signOutSupabase());
     syncRef.current = { sigs: new Map(), known: new Set() };
     setSyncReady(false); setSyncMsg('');
@@ -486,7 +458,6 @@ function Main() {
     setSheet(null); setAccount(null); setGcalMsg(null); setAuthError(''); setProfileTab('health'); goTab('home'); fade(DIMS.welcome);
   };
 
-  // GOOGLE TAKVİM'E AKTAR: ids = null → tüm geziler (eşitleme), [id] → tek gezi
   const describeTrip = (t) => {
     const sp = SPORTS.find((x) => x.id === t.sportId);
     const packedN = Object.values(t.packed || {}).filter(Boolean).length;
@@ -503,8 +474,8 @@ function Main() {
     setGcalBusy(true); setGcalMsg(null);
     try {
       let acc = account;
-      if (!hasCalendarAccess(acc)) { // takvim izni ya da süresi dolmuş anahtar: Google'dan yeniden iste
-        if (Platform.OS === 'web') { // sayfa Google'a gidip döner; dönünce aktarma kaldığı yerden otomatik sürer
+      if (!hasCalendarAccess(acc)) {
+        if (Platform.OS === 'web') {
           await AsyncStorage.setItem(PENDING_KEY, JSON.stringify({ ids: ids || null, t: Date.now() })).catch(() => {});
           setGcalMsg({ ok: true, text: "Google Takvim izni için Google'a yönlendiriliyorsun…" });
           await startGoogle({ calendar: true, loginHint: acc.email });
@@ -532,7 +503,6 @@ function Main() {
     } finally { setGcalBusy(false); }
   };
   const goProfile = (sub) => { if (sub) setProfileTab(sub); goTab('profile'); };
-  // Web: takvim izni için Google'a gidip döndükten sonra yarım kalan aktarmayı sürdür.
   const exportRef = useRef(null); exportRef.current = exportTrips;
   useEffect(() => {
     if (!syncReady || !hasCalendarAccess(account)) return;
@@ -555,7 +525,6 @@ function Main() {
     openProfile: () => goProfile('health'), markHealthy: () => setProfile((p) => ({ ...p, done: true })),
     tripView, setTripView, geocodeSafe, createTrip, deleteTrip, loadSights, sights, toggleSight, setReminder,
     settings, setSetting, notifOk, notifMsg, testNotify,
-    // profil + hesap
     profile, setProfile, matches, newCond, setNewCond, addCond, healthNotes: health.notes, profileTab, setProfileTab, goProfile,
     account, signInGoogle, authBusy, authError, askSignOut: () => setSheet('signout'), askForget: () => setSheet('forget'),
     resetBag: () => updatePlan({ packed: {}, extras: [] }),
@@ -563,7 +532,6 @@ function Main() {
   };
   const isGoogle = !!(account && account.type === 'google');
 
-  // Kayıt okunana kadar boş zemin (giriş ekranı bir anlık yanıp sönmesin)
   if (!loaded || !authReady) return <View style={{ flex: 1, backgroundColor: C.bg }} />;
 
   const sheets = (
@@ -621,7 +589,6 @@ function Main() {
         <WelcomeScreen onGoogle={signInGoogle} onGuest={continueAsGuest} busy={authBusy} error={authError} />
       ) : (
       <View style={{ flex: 1, paddingTop: insets.top }}>
-        {/* ÜST ÇUBUK */}
         <View style={s.header}>
           <View style={{ flex: 1 }}>
             <Text style={s.brand}>GearGrid</Text>
@@ -630,7 +597,6 @@ function Main() {
           </View>
         </View>
 
-        {/* SAYFA */}
         <View style={{ flex: 1 }}>
           {tab === 'bag' ? <BagScreen app={app} /> : (
             <ScrollView key={`${tab}-${tripView.mode}-${tripView.id || ''}-${tab === 'profile' ? profileTab : ''}`} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
@@ -642,7 +608,6 @@ function Main() {
           )}
         </View>
 
-        {/* MENÜ ÇUBUĞU */}
         <View style={[s.menubar, { paddingBottom: Math.max(insets.bottom, 8) }]} accessibilityRole="tablist">
           {TABS.map(([id, label, Icon]) => {
             const on = tab === id;
