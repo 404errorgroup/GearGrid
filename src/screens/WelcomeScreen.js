@@ -5,7 +5,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CloudSun, HeartPulse, CalendarSync, LogIn, UserRound } from 'lucide-react-native';
 import { C, ui } from '../theme';
 
-// GİRİŞ EKRANI: ilk açılışta (ve çıkış yapınca) görünür. Google ile giriş ya da misafir olarak devam.
 export default function WelcomeScreen({ onGoogle, onGuest, busy, error }) {
   const insets = useSafeAreaInsets();
   const [kvkk, setKvkk] = useState(false);

@@ -7,7 +7,6 @@ import MonthCalendar from '../components/MonthCalendar';
 import GoogleCalendarCard from '../components/GoogleCalendarCard';
 import { todayIso, addDays, fmtRange, fmtLong, countdown, parseIso, TR_MONTHS_SHORT } from '../trips';
 
-// TAKVİM: gezilerin ay görünümü + seçili günün gezileri + yaklaşan geziler + Google Takvim'e aktarma + bildirim kısayolu.
 export default function CalendarScreen({ app }) {
   const { trips, activeId, openTrip, startNewTrip, settings, goProfile } = app;
   const today = todayIso();
@@ -75,7 +74,6 @@ export default function CalendarScreen({ app }) {
 
       <GoogleCalendarCard app={app} />
 
-      {/* Bildirim ayarları Profil › Ayarlar'a taşındı; burada durum ve kısayol */}
       <TouchableOpacity style={[ui.card, { flexDirection: 'row', alignItems: 'center' }]} onPress={() => goProfile('settings')} accessibilityLabel="Bildirim ayarları">
         <Bell size={18} color={C.lime} />
         <View style={{ flex: 1 }}>

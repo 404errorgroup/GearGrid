@@ -1,6 +1,3 @@
-// BULUT EŞİTLEME (Supabase). Uygulama yerel-öncelikli çalışır: AsyncStorage önbellek, Supabase hesabın kalıcı kopyası.
-// Uygulamadaki gezi kimliği (trip.id) veritabanında client_id sütunudur; veritabanının kendi uuid'si uygulamaya çıkmaz.
-// Sağlık verisi (kan grubu, hastalıklar) yalnızca profile.consentAt (açık rıza) varsa buluta yazılır.
 import { supabase } from './supabase';
 
 const iso = (ms) => (ms ? new Date(ms).toISOString() : null);
@@ -15,7 +12,6 @@ export function tripToRow(t, uid) {
     gcal_event_id: t.gcalEventId || null, gcal_synced_at: iso(t.gcalAt),
   };
 }
-// Değişip değişmediğini anlamak için parmak izi (user_id hariç).
 export const tripSig = (t) => { const { user_id, ...rest } = tripToRow(t, ''); return JSON.stringify(rest); };
 
 export function tripFromRow(r) {
@@ -28,7 +24,6 @@ export function tripFromRow(r) {
   };
 }
 
-// Buluttan yerele: aynı kimlikli geziler bulutunkini alır (yerel hatırlatıcı kimliği korunur), yalnızca yerelde olanlar kalır.
 export function mergeTrips(local, remoteRows) {
   const remote = remoteRows.map(tripFromRow);
   const byId = new Map(local.map((t) => [t.id, t]));
@@ -38,14 +33,12 @@ export function mergeTrips(local, remoteRows) {
   return out;
 }
 
-// Profil birleştirme (ad ve sağlık verisi).
 export function mergeProfile(local, r, uid) {
   const out = { ...local, syncedUid: uid };
   if (!r) return out;
   const first = local.syncedUid !== uid;
   const localHealth = !!(local.blood || (local.conds || []).length || local.done);
   if (r.display_name && !(first && local.name)) out.name = r.display_name;
-  // Yerel veri yalnızca "bu cihazda ilk eşitleme + yerelde veri + yerelde rıza" varsa kazanır; yoksa bulut kopyası kazanır (rızasız yerel veri bulutu ezemez).
   if (r.health_consent_at && !(first && localHealth && local.consentAt)) {
     out.blood = r.blood_type || null;
     out.bloodUpdatedAt = ms(r.blood_updated_at);
@@ -77,7 +70,6 @@ export async function pushTrips(uid, upserts, deleteIds) {
   }
 }
 
-// Rıza yoksa sağlık alanları boş gider (veritabanı da bunu zorunlu kılar); rıza geri çekilince bulutteki sağlık verisi silinir.
 export async function pushProfile(uid, p) {
   const c = p.consentAt;
   const row = {

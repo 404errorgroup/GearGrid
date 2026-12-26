@@ -1,16 +1,8 @@
 import { getJson } from './weather';
 import { norm } from './health';
 
-// ALERJİ VE ENDEMİK DURUMLARA KARŞI ÖNLEM
-// 1) Canlı polen + hava kalitesi + UV: Open-Meteo Air Quality API (ücretsiz, anahtarsız). Polen yalnızca Avrupa'da ve polen
-//    mevsiminde yayınlanır (CAMS Avrupa modeli). Docs: https://open-meteo.com/en/docs/air-quality-api
-// 2) Endemik (bölgeye özgü) hastalıklar: il adı (admin1) ve gezi ayları ile eşleşen sabit tablo (ENDEMIC). Kaynaklar tablonun üstünde.
-// Not: GearGrid bir öneri aracıdır, tıbbi tavsiye değildir.
-
 const AIR_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 
-// Polen türü: [Türkçe ad, eşik grubu]. Eşikler Foreca polen ölçeğinden (aynı 6 CAMS türü için): https://developer.foreca.com/docs/pollen-forecasts
-// düşük < 10 grain/m³; orta: ağaç (kızılağaç, huş, zeytin) < 100, çim ve ragweed < 30, pelin < 50; yüksek: ağaç ≤ 500, diğerleri ≤ 100.
 const POLLEN = { alder: ['Kızılağaç', 'tree'], birch: ['Huş', 'tree'], olive: ['Zeytin', 'tree'], grass: ['Çim', 'herb'], ragweed: ['Ragweed', 'herb'], mugwort: ['Pelin otu', 'mug'] };
 export const POLLEN_LEVEL = ['Yok', 'Düşük', 'Orta', 'Yüksek', 'Çok yüksek'];
 function pollenLevel(group, v) {
@@ -20,7 +12,6 @@ function pollenLevel(group, v) {
   const [m, h] = group === 'tree' ? [100, 500] : group === 'mug' ? [50, 100] : [30, 100];
   return v < m ? 2 : v <= h ? 3 : 4;
 }
-// Avrupa hava kalitesi indeksi (European AQI) bantları: 0-20 iyi, 20-40 makul, 40-60 orta, 60-80 kötü, 80-100 çok kötü, 100+ aşırı kötü.
 export const aqiText = (a) => (a == null ? '—' : a < 20 ? 'İyi' : a < 40 ? 'Makul' : a < 60 ? 'Orta' : a < 80 ? 'Kötü' : a < 100 ? 'Çok kötü' : 'Aşırı kötü');
 
 export async function getAir(lat, lon) {
@@ -46,12 +37,6 @@ export function airSummary(air) {
   return `${p} · Hava kalitesi: ${aqiText(air.aqi).toLowerCase()}${air.aqi != null ? ` (AQI ${air.aqi})` : ''}${air.uv != null ? ` · UV ${air.uv}` : ''}`;
 }
 
-// ENDEMİK HASTALIKLAR (il + mevsim)
-// KKKA (Kırım-Kongo Kanamalı Ateşi, keneyle bulaşır): illerin listesi TTB KKKA Bilimsel Değerlendirme Raporu
-//   (https://www.ttb.org.tr/kutuphane/kirim_kongo_rpr.pdf) ve basına yansıyan uzman açıklamalarından; Sağlık Bakanlığı
-//   bilgilendirmesi: https://hsgm.saglik.gov.tr (Zoonotik ve Vektörel Hastalıklar). Kene dönemi ilkbahar-yaz (Nisan–Ekim).
-// Şark çıbanı (kutanöz leishmaniasis, tatarcık sineği bulaştırır): vakaların %98'den fazlası bu 7 ilden bildiriliyor
-//   (https://pmc.ncbi.nlm.nih.gov/articles/PMC4514268). Tatarcık sıcak aylarda (Mayıs–Ekim) akşam ve gece aktiftir.
 export const ENDEMIC = [
   { key: 'kkka', label: 'Kene / KKKA', months: [4, 5, 6, 7, 8, 9, 10],
     provinces: ['Tokat', 'Sivas', 'Yozgat', 'Çorum', 'Gümüşhane', 'Erzurum', 'Erzincan', 'Bayburt', 'Amasya', 'Çankırı', 'Kastamonu', 'Karabük', 'Bolu', 'Giresun', 'Samsun', 'Kayseri'],
@@ -65,8 +50,6 @@ export const ENDEMIC = [
     item: { id: 'e-sand', name: 'Sinek kovucu & ince cibinlik', spec: 'Tatarcığa karşı', w: 150 } },
 ];
 
-// Tüm önlemleri tek listede toplar. condKeys: profildeki tanınan sağlık durumları (health.js anahtarları, örn. 'pollen', 'asthma').
-// Dönüş: { notes: [{ key, label, level: 'd'|'w'|'i', msg }], items: [ekipman] } — items çantaya sağlık eşyası olarak eklenir.
 export function precautionsFor({ admin1, months, condKeys = [], air }) {
   const notes = [], items = [];
   const a = norm(admin1 || '');

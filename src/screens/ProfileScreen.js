@@ -11,7 +11,6 @@ const BLOODS = ['A Rh+', 'A Rh-', 'B Rh+', 'B Rh-', 'AB Rh+', 'AB Rh-', '0 Rh+',
 const SUBTABS = [['health', 'Sağlık', HeartPulse], ['account', 'Hesap', UserCog], ['settings', 'Ayarlar', Settings], ['legal', 'Yasal', Scale]];
 const initials = (name) => (name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toLocaleUpperCase('tr-TR');
 
-// PROFİL SEKMESİ: üstte hesap kartı, altında Sağlık / Hesap / Ayarlar alt sekmeleri.
 export default function ProfileScreen({ app }) {
   const { account, profile, profileTab, setProfileTab, healthDone } = app;
   const google = !!(account && account.type === 'google');
@@ -64,7 +63,6 @@ export function Avatar({ account, name, size = 44 }) {
   return <View style={[box, st.avatar]}><Text style={[st.avatarText, { fontSize: size * 0.36 }]}>{initials(name || account.name)}</Text></View>;
 }
 
-// ---------- SAĞLIK ----------
 function HealthTab({ app }) {
   const { profile, setProfile, matches, newCond, setNewCond, addCond, sport, healthNotes } = app;
   return (
@@ -126,8 +124,6 @@ function HealthTab({ app }) {
   );
 }
 
-// SAĞLIK VERİSİ RIZASI: kan grubu ve hastalıklar sağlık verisidir. Rıza yoksa yalnızca bu telefonda kalır; rıza varsa hesaba (buluta) kaydedilir.
-// Rıza geri çekilince bulutteki sağlık verisi silinir, telefondaki kalır.
 function ConsentCard({ app }) {
   const { account, profile, setProfile } = app;
   if (!(account && account.type === 'google')) return null;
@@ -157,7 +153,6 @@ function ConsentCard({ app }) {
   );
 }
 
-// KAN GRUBU: tek dokunuşla değişmez. "Değiştir" → yeni grubu seç → onay kutusunda "Onayla ve güncelle".
 function BloodCard({ blood, updatedAt, onSave }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(blood);
@@ -215,7 +210,6 @@ function BloodCard({ blood, updatedAt, onSave }) {
   );
 }
 
-// ---------- HESAP ----------
 function AccountTab({ app }) {
   const { account, signInGoogle, authBusy, authError, askSignOut } = app;
   const google = !!(account && account.type === 'google');
@@ -251,7 +245,6 @@ function AccountTab({ app }) {
   );
 }
 
-// ---------- AYARLAR ----------
 function SettingsTab({ app }) {
   const { settings, setSetting, notifOk, notifMsg, testNotify, resetBag, account, sport } = app;
   const [confirmReset, setConfirmReset] = useState(false);

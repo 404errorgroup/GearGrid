@@ -1,11 +1,10 @@
--- Unutulma hakkı: silme isteği, 7 gün içinde tekrar giriş yapılmazsa hesap silinir.
 create extension if not exists pg_cron;
 
 create table if not exists public.deletion_requests (
   user_id uuid primary key references auth.users(id) on delete cascade,
   requested_at timestamptz not null default now()
 );
-alter table public.deletion_requests enable row level security; -- politika yok: yalnızca aşağıdaki fonksiyonlar erişir
+alter table public.deletion_requests enable row level security;
 
 create or replace function public.request_account_deletion() returns void
 language sql security definer set search_path = '' as $$
@@ -13,7 +12,6 @@ language sql security definer set search_path = '' as $$
   on conflict (user_id) do update set requested_at = now();
 $$;
 
--- Yalnızca istekten SONRA yeniden giriş yapıldıysa iptal eder.
 create or replace function public.cancel_account_deletion() returns boolean
 language plpgsql security definer set search_path = '' as $$
 begin

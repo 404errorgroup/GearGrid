@@ -1,7 +1,3 @@
-// GOOGLE TAKVİM'E AKTARMA (Google Calendar API).
-// Geziler, kullanıcının Google hesabında uygulamanın oluşturduğu "GearGrid Geziler" takvimine tüm gün etkinliği olarak yazılır.
-// Her etkinlikte gezinin kimliği saklanır: aynı gezi tekrar aktarılınca güncellenir (kopya oluşmaz),
-// uygulamada silinen gezi bir sonraki toplu aktarmada takvimden de kaldırılır.
 import { addDays } from './trips';
 
 const API = 'https://www.googleapis.com/calendar/v3';
@@ -25,12 +21,11 @@ async function req(token, method, path, body) {
   return j;
 }
 
-// GearGrid takvimini bul ya da oluştur. knownId: daha önce kaydedilen takvim kimliği.
 export async function ensureCalendar(token, knownId) {
   if (knownId) {
     try { await req(token, 'GET', `/calendars/${enc(knownId)}`); return knownId; } catch (e) { if (![403, 404, 410].includes(e.status)) throw e; }
   }
-  try { // aynı hesapla başka telefondan oluşturulmuş olabilir
+  try {
     const l = await req(token, 'GET', '/users/me/calendarList?minAccessRole=owner');
     const f = (l.items || []).find((c) => c.summary === CAL_NAME);
     if (f) return f.id;
@@ -45,15 +40,13 @@ export function eventFor(trip, description) {
     location: trip.label || trip.place,
     description,
     start: { date: trip.start },
-    end: { date: addDays(trip.end || trip.start, 1) }, // tüm gün etkinliğinde bitiş günü hariçtir
-    colorId: '10', // yeşil
-    reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 5 * 60 }] }, // bir gün önce 19:00
+    end: { date: addDays(trip.end || trip.start, 1) },
+    colorId: '10',
+    reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 5 * 60 }] },
     extendedProperties: { private: { geargridId: trip.id } },
   };
 }
 
-// trips: aktarılacak geziler. all: true ise takvimde olup uygulamada artık olmayan GearGrid etkinlikleri silinir.
-// Dönen: { calendarId, ids: { geziId: etkinlikId }, created, updated, removed }
 export async function syncTrips({ token, calendarId, trips, all = false, describe }) {
   const calId = await ensureCalendar(token, calendarId);
   const ids = {};
@@ -63,7 +56,7 @@ export async function syncTrips({ token, calendarId, trips, all = false, describ
     let ev = null;
     if (t.gcalEventId) {
       try { ev = await req(token, 'PUT', `/calendars/${enc(calId)}/events/${enc(t.gcalEventId)}`, body); updated += 1; }
-      catch (e) { if (![404, 410].includes(e.status)) throw e; } // takvimden elle silinmiş: yeniden ekle
+      catch (e) { if (![404, 410].includes(e.status)) throw e; }
     }
     if (!ev) { ev = await req(token, 'POST', `/calendars/${enc(calId)}/events`, body); created += 1; }
     ids[t.id] = ev.id;
@@ -84,6 +77,5 @@ export async function syncTrips({ token, calendarId, trips, all = false, describ
   return { calendarId: calId, ids, created, updated, removed };
 }
 
-// Tek etkinliği sil (gezi uygulamada silinince; oturum açıksa).
 export const deleteEvent = (token, calendarId, eventId) =>
   req(token, 'DELETE', `/calendars/${enc(calendarId)}/events/${enc(eventId)}`).catch(() => {});

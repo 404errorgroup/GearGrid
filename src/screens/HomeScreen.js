@@ -12,7 +12,6 @@ const METRIC = { feels: ['Hissedilen', (p) => `${p.feels}°C`], rain: ['Yağış
 const STATS = ['feels', 'rain', 'wind', 'gust', 'humidity', 'mm'];
 const RAIN_CODES = (c) => (c >= 51 && c <= 67) || (c >= 80 && c <= 82);
 
-// "Hava değişti" bandı: anlık yenilemede listeyi etkileyen bir fark bulununca görünür (Ana ve Çanta sekmesinde).
 export function ChangeBanner({ change, onClose }) {
   if (!change) return null;
   return (

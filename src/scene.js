@@ -2,7 +2,6 @@ import React, { memo } from 'react';
 import { StyleSheet } from 'react-native';
 import Svg, { Defs, LinearGradient, Stop, Rect, Circle, Ellipse, Path, Polygon } from 'react-native-svg';
 
-// Rastgele arka plan üreticisi: her seed farklı bir sahne (gün saati x renk x dağ düzeni x spora özel öğeler).
 const HUE = { camping: 28, 'ultra-trail': 150, paragliding: 205, 'rock-climbing': 8, kitesurf: 190, 'mtb-downhill': 35, scuba: 215 };
 const TOD = [
   { n: 'gün', top: [205, 70, 52], bot: [200, 75, 80], sun: [48, 95, 72], m: 0.5 },

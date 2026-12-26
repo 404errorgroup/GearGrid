@@ -1,4 +1,3 @@
-// KVKK aydınlatma metni TASLAĞI: yayımlanmadan önce hukukçu incelemeli.
 export const KVKK = [
   ['Veri sorumlusu', 'Kemal Tekcan. İletişim: geargridsupport@gmail.com'],
   ['İşlenen veriler', 'Ad, e-posta, profil fotoğrafı (Google ile girişte); gezi planları ve seçilen konumlar; uygulama ve takvim ayarları; yalnızca açık rıza verirsen kan grubu ve sağlık/alerji bilgileri.'],

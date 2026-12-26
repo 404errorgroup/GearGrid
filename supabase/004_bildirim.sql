@@ -1,4 +1,3 @@
--- Uzaktan (push) hava bildirimi: cihaz kayıtları ve gezi tahmin durumu.
 create table if not exists public.device_tokens (
   token text primary key,
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -12,7 +11,7 @@ create table if not exists public.trip_forecasts (
   summary jsonb not null,
   primary key (user_id, client_id)
 );
-alter table public.device_tokens enable row level security;  -- politika yok: yalnızca aşağıdaki fonksiyonlar ve sunucu erişir
+alter table public.device_tokens enable row level security;
 alter table public.trip_forecasts enable row level security;
 
 create or replace function public.register_device(p_token text, p_weather boolean) returns void
@@ -27,7 +26,6 @@ $$;
 revoke all on function public.register_device(text, boolean), public.unregister_device(text) from public, anon, authenticated;
 grant execute on function public.register_device(text, boolean), public.unregister_device(text) to authenticated;
 
--- Her 3 saatte bir fonksiyonu çağırır. BURAYA_SIFRE yerine Edge Function'a koyacağın CRON_KEY değerini yaz.
 create extension if not exists pg_net;
 select cron.schedule('geargrid-hava-bildirimi', '0 */3 * * *', $$
   select net.http_post(
@@ -36,5 +34,4 @@ select cron.schedule('geargrid-hava-bildirimi', '0 */3 * * *', $$
     body := '{}'::jsonb);
 $$);
 
--- Edge Function (service_role) yetkileri
 grant select, insert, update, delete on public.device_tokens, public.trip_forecasts to service_role;

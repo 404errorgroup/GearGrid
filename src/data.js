@@ -1,4 +1,3 @@
-// Spor ve ekipman verileri (adlar geargrid_expo_app_1.js dosyasından, gramajlar tahminidir). Yeni spor için bir blok eklemek yeterli.
 export const SPORTS = [
   { id: 'camping', name: 'Doğa Kampı & Bushcraft (Campers)', icon: '⛺', category: 'Kara', themeColor: '#d97706', limit: 10500, hard: 16000, note: "Kamp çantası vücut ağırlığının yaklaşık %20-25'ini geçmemeli. 16 kg üstü diz ve beli yorar.",
     base: [

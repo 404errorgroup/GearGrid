@@ -3,8 +3,6 @@ import { Modal, View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, ui } from '../theme';
 
-// Alttan açılan bilgi / onay penceresi.
-// actions: [{ label, onPress, kind: 'primary' | 'google' | 'danger' | 'ghost', icon, busy }]
 export default function Sheet({ visible, onClose, icon, tone = C.lime, title, children, actions = [] }) {
   const insets = useSafeAreaInsets();
   return (
@@ -37,7 +35,6 @@ export function SheetButton({ label, onPress, kind = 'primary', icon, busy, disa
   );
 }
 
-// Bir paragraf satırı: solda nokta, sağda metin (sheet içinde madde listesi için).
 export function Bullet({ children, color = C.lime }) {
   return (
     <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>

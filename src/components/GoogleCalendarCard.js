@@ -5,7 +5,6 @@ import { C, ui } from '../theme';
 import { fmtStamp } from '../trips';
 import { CALENDAR_WEB, CAL_NAME } from '../gcal';
 
-// GOOGLE TAKVİM KARTI (Takvim sekmesinde ve Profil › Hesap'ta). Misafirde düğme kilitlidir; dokununca neden kullanılamadığı anlatılır.
 export default function GoogleCalendarCard({ app }) {
   const { account, exportTrips, gcal, gcalBusy, gcalMsg, openGuestCal } = app;
   const google = !!(account && account.type === 'google');

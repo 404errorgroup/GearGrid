@@ -1,10 +1,6 @@
 import { getJson } from './weather';
 import { norm } from './health';
 
-// GEZİLECEK YER ÖNERİSİ: Türkçe Wikipedia'nın konum araması (ücretsiz, anahtarsız). Gezi konumunun 10 km çevresindeki maddeler.
-// Docs: https://www.mediawiki.org/wiki/Extension:GeoData#list=geosearch
-// Mahalle, okul, yol gibi gezilecek yer olmayan maddeler elenir; doğa ve tarih maddeleri öne alınır.
-// İnternet yoksa bilinen birkaç yer için hazır liste gösterilir (OFFLINE).
 const WIKI = 'https://tr.wikipedia.org/w/api.php';
 const GOOD = /(dağ|göl|şelale|kanyon|vadi|mil+[iî] park|tabiat|antik|kale|cami|kilise|manastır|müze|plaj|koy\b|ada\b|mağara|yayla|zirve|tepe|köprü|kervansaray|anıt|tiyatro|ören|harabe|kaplıca|orman|kayak|unesco)/i;
 const BAD = /(mahalle|köyü\b|bir köy|belde|ilçe|seçim|okul|lise|üniversite|hastane|kulüb|futbol|istasyon|havaliman|otoyol|karayolu|şirket|televizyon|radyo|gazete|listesi)/i;
@@ -30,12 +26,11 @@ export async function getSights(trip) {
         .sort((a, b) => b.score - a.score || a.dist - b.dist)
         .slice(0, 8);
       if (items.length) return { items, source: 'wiki' };
-    } catch (e) { /* internet yok: hazır listeye düş */ }
+    } catch (e) {}
   }
   return { items: offline(trip), source: 'offline' };
 }
 
-// Hazır liste (internet yokken). Anahtar = norm() ile yazılmış yer adı.
 const OFFLINE = {
   oludeniz: [['Kelebekler Vadisi', 'Denizden tekneyle ulaşılan vadi'], ['Ölüdeniz Lagünü', 'Tabiat parkı ve plaj'], ['Kayaköy', 'Terk edilmiş tarihi köy'], ['Likya Yolu', 'Uzun mesafe yürüyüş rotası']],
   fethiye: [['Saklıkent Kanyonu', 'Kanyon ve dere yürüyüşü'], ['Kayaköy', 'Terk edilmiş tarihi köy'], ['Amintas Kaya Mezarları', 'Antik kaya mezarları']],
@@ -50,6 +45,6 @@ const OFFLINE = {
 OFFLINE.babadag = OFFLINE.oludeniz; OFFLINE.geyikbayiri = OFFLINE.antalya; OFFLINE.kayseri = OFFLINE.erciyes;
 function offline(trip) {
   const words = norm((trip && `${trip.place || ''} ${trip.label || ''}`) || '').split(/[^a-z]+/);
-  const key = Object.keys(OFFLINE).find((k) => words.includes(k)); // tam kelime: "kas" Kastamonu'yu yakalamasın
+  const key = Object.keys(OFFLINE).find((k) => words.includes(k));
   return key ? OFFLINE[key].map(([title, desc], i) => ({ id: `o-${key}-${i}`, title, desc, lat: null, lon: null, dist: null, url: null })) : [];
 }
