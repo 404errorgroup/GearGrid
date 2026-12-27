@@ -3,7 +3,6 @@ import { View, Text, StyleSheet } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { C } from '../theme';
 
-// Çanta ilerleme halkası: kaç eşyanın çantada olduğunu gösterir.
 export default function Ring({ value, total, size = 112 }) {
   const stroke = 12, r = (size - stroke) / 2, c = 2 * Math.PI * r, p = total ? value / total : 0;
   return (

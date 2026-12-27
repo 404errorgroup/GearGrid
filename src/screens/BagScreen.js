@@ -6,10 +6,6 @@ import Ring from '../components/Ring';
 import PrecautionCard from '../components/PrecautionCard';
 import { ChangeBanner } from './HomeScreen';
 
-// SÜRÜKLE-BIRAK yalnızca çantaya eşya eklerken kullanılır: satırın solundaki tutamaçtan tut, alttaki çantaya bırak.
-// Ek paket yok: React Native'in PanResponder'ı. Sürükleme sırasında liste kaymasın diye ScrollView kilitlenir.
-// Erişilebilirlik için her satırda + düğmesi de var (sürüklemeden ekler).
-// Web önizlemesinde fareyle sürüklerken yazı seçilmesin (seçili yazı tarayıcının kendi sürüklemesini başlatıyor).
 const NO_SELECT = Platform.OS === 'web' ? { userSelect: 'none' } : null;
 const subOf = (i) => (i.extra ? i.spec : i.auto ? `Hava: ${i.why}` : i.health ? `${i.spec} · ${i.why}` : i.spec);
 const subColor = (i) => (i.auto ? C.warn : i.health ? C.bad : C.muted);
@@ -20,7 +16,7 @@ function DragRow({ item, onStart, onMove, onEnd, onTap, dragging }) {
   const pan = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: () => true,
-    onPanResponderTerminationRequest: () => false, // sürükleme başladıysa liste kaydırması devralmasın
+    onPanResponderTerminationRequest: () => false,
     onShouldBlockNativeResponder: () => true,
     onPanResponderGrant: (e, g) => cb.current.onStart(cb.current.item, g.x0, g.y0),
     onPanResponderMove: (e, g) => cb.current.onMove(g.moveX, g.moveY),
@@ -52,7 +48,6 @@ export default function BagScreen({ app }) {
   const [drag, setDrag] = useState(null);
   const [hover, setHover] = useState(false);
 
-  // Ekrandaki konumları ölç (parmak koordinatları pencereye göre gelir).
   const measure = () => {
     if (rootRef.current) rootRef.current.measureInWindow((x, y) => { geo.current.root = { x, y }; });
     if (dropRef.current) dropRef.current.measureInWindow((x, y, w, h) => { geo.current.drop = { x, y, w, h }; });
@@ -189,7 +184,6 @@ export default function BagScreen({ app }) {
         <PrecautionCard notes={allNotes} air={air} />
       </ScrollView>
 
-      {/* BIRAKMA ALANI: çanta */}
       <View ref={dropRef} onLayout={measure} style={[st.drop, drag && st.dropArmed, hover && st.dropHover]}>
         <Backpack size={28} color={hover ? C.onLime : C.lime} />
         <View style={{ flex: 1 }}>

@@ -1,6 +1,5 @@
 import { StyleSheet } from 'react-native';
 
-// RENK ŞABLONU (C · "Hazır mısın?"): koyu yeşil-siyah zemin, lime vurgu. Rengi değiştirmek için sadece burayı düzenle.
 export const C = {
   bg: '#0F1512', card: 'rgba(24, 33, 28, 0.97)', card2: '#223029', line: '#2A3830', line2: '#3A4A41',
   text: '#E8EFE9', soft: '#C9D6CD', muted: '#9FB0A5', faint: '#6F8077',
@@ -12,7 +11,6 @@ export const LVL = { d: [C.bad, 'Tehlikeli'], w: [C.warn, 'Dikkat'], i: [C.info,
 export const kg = (g) => (g / 1000).toFixed(2).replace('.', ',');
 export const shortName = (sport) => (sport ? sport.name.split(' (')[0] : '');
 
-// Ekranların ortak parçaları (kart, yazı, buton). Ekranlar kendi özel stillerini ayrıca tanımlar.
 export const ui = StyleSheet.create({
   screen: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 32, gap: 14 },
   card: { backgroundColor: C.card, borderRadius: 20, padding: 16, gap: 12 },

@@ -1,13 +1,5 @@
 import { norm } from './health';
 
-// CANLI HAVA SERVİSİ: Open-Meteo (ücretsiz, API anahtarı yok, kayıt yok). Docs: https://open-meteo.com/en/docs
-// Akış: yazılan TEK konum -> koordinat (Geocoding API) -> o konumun BUGÜN SAAT 12:00 tahmini + ŞU ANKİ değerler (Forecast API).
-// İnternet yoksa uygulama çökmesin diye eski simüle veriye düşer ve sonuçta offline: true döner.
-// Çıktı: { place, lat, lon, admin1, time, temp, feels, rain, mm, wind, gust, humidity, snow, code, now, conf, source, updated, offline? }
-// temp/rain/... bugün 12:00 değerleridir (ekipman listesi bunlara göre çıkar); now = şu anki değerler (anlık gösterim).
-// Gezi için getTripForecast(): gezi günlerinin günlük tahmini (Open-Meteo en fazla 16 gün ilerisini verir).
-// conf (tahmin doğruluğu) canlı veride yoktur (null): Open-Meteo bir güven yüzdesi vermez, uydurmuyoruz.
-
 const GEO_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 const TIMEOUT_MS = 12000;
@@ -15,8 +7,6 @@ const SNOW_CODES = [71, 73, 75, 77, 85, 86];
 
 export const CITIES = ['Babadağ', 'Ölüdeniz', 'Fethiye', 'Kaş', 'Geyikbayırı', 'Antalya', 'Bodrum', 'Çeşme', 'Alaçatı', 'İzmir', 'İstanbul', 'Bursa', 'Uludağ', 'Bolu', 'Ankara', 'Kayseri', 'Erciyes', 'Trabzon', 'Kaçkar'];
 
-// Geocoding'in köy/ilçe ile karıştırabileceği DAĞ noktaları: koordinat + rakım elle verilir (rakım sıcaklığı doğru yapar).
-// Yeni nokta için bir satır ekle: anahtar = norm() ile yazılmış ad (küçük harf, Türkçe karaktersiz).
 const KNOWN = {
   babadag: { name: 'Babadağ', label: 'Babadağ (Fethiye)', admin1: 'Muğla', lat: 36.51, lon: 29.16, elev: 1700 },
   uludag: { name: 'Uludağ', label: 'Uludağ (Bursa)', admin1: 'Bursa', lat: 40.085, lon: 29.22, elev: 1850 },
@@ -26,7 +16,7 @@ const KNOWN = {
 const fold = (t) => t.replace(/ğ/g, 'g').replace(/Ğ/g, 'G').replace(/ü/g, 'u').replace(/Ü/g, 'U').replace(/ş/g, 's').replace(/Ş/g, 'S')
   .replace(/ı/g, 'i').replace(/İ/g, 'I').replace(/ö/g, 'o').replace(/Ö/g, 'O').replace(/ç/g, 'c').replace(/Ç/g, 'C');
 
-export class NotFound extends Error {} // yer adı bulunamadı (yazım hatası): kullanıcıya gösterilir
+export class NotFound extends Error {}
 
 export async function getJson(url) {
   const ctrl = new AbortController();
@@ -50,10 +40,8 @@ async function findPlace(name) {
   if (!found) throw new NotFound(`"${name}" bulunamadı. Yer adını kontrol et.`);
   return found;
 }
-// Gezi oluştururken konumu doğrulamak için: { name, label, admin1, lat, lon, elev }. Bulunamazsa hata fırlatır.
 export const geocode = (name) => findPlace((name || '').trim());
 
-// Tek nokta için BUGÜN SAAT 12:00 (öğlen, o yerin yerel saatiyle) verisi. Rüzgar km/s, sıcaklık °C, yağış mm.
 const NOON = 12;
 async function fetchPoint(p) {
   const elev = p.elev != null ? `&elevation=${p.elev}` : '';
@@ -69,11 +57,11 @@ async function fetchPoint(p) {
   const v = (a, def = 0) => (a && a[i] != null ? a[i] : def);
   const precip = v(h.precipitation), code = v(h.weather_code);
   let rain = v(h.precipitation_probability, null);
-  if (rain == null) rain = precip >= 1 ? 60 : precip > 0 ? 30 : 0; // olasılık yoksa saatlik yağıştan tahmin et
+  if (rain == null) rain = precip >= 1 ? 60 : precip > 0 ? 30 : 0;
   return {
-    time: h.time[i], // örn. 2026-11-24T12:00
+    time: h.time[i],
     temp: Math.round(v(h.temperature_2m)), feels: Math.round(v(h.apparent_temperature, v(h.temperature_2m))),
-    rain: Math.round(rain), mm: Math.round(precip * 10) / 10, // mm/sa: o saatteki yağış
+    rain: Math.round(rain), mm: Math.round(precip * 10) / 10,
     wind: Math.round(v(h.wind_speed_10m)), gust: Math.round(v(h.wind_gusts_10m)), humidity: Math.round(v(h.relative_humidity_2m, 50)),
     snow: v(h.snowfall) > 0 || SNOW_CODES.includes(code), code, conf: null, source: 'live',
     now: c ? { time: c.time, temp: Math.round(c.temperature_2m), feels: Math.round(c.apparent_temperature ?? c.temperature_2m), mm: c.precipitation ?? 0,
@@ -92,13 +80,11 @@ export async function getWeather(place) {
     return { place: found.label || found.name, lat: found.lat, lon: found.lon, admin1: found.admin1 || '', ...w,
       fetchedAt: Date.now(), updated: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` };
   } catch (e) {
-    if (e instanceof NotFound) throw e;                          // yazım hatası: kullanıcıya göster
-    return { place: name, ...simPoint(name), offline: true };    // internet yok / servis kapalı: simüle veriye düş
+    if (e instanceof NotFound) throw e;
+    return { place: name, ...simPoint(name), offline: true };
   }
 }
 
-// GEZİ TAHMİNİ: gezi günleri için günlük tahmin. Gezi 16 günden uzaktaysa inRange: false döner (tahmin henüz yok).
-// worst = en zorlayıcı değerler (en düşük/yüksek sıcaklık, en yüksek yağış ve rüzgar): ekipman listesi bunlara göre çıkar.
 const HORIZON = 15;
 export async function getTripForecast(trip) {
   const today = isoDate(new Date());
@@ -134,13 +120,11 @@ export async function getTripForecast(trip) {
 const isoDate = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
 const addIso = (s, n) => { const [y, m, dd] = s.split('-').map(Number); return isoDate(new Date(y, m - 1, dd + n)); };
 
-// Gezi günlerinin her biri için uygunluk; en kötüsü geziyi temsil eder.
 export function tripVerdict(sportId, days) {
   const order = { ok: 0, warn: 1, bad: 2 };
   return days.map((x) => verdict(sportId, x)).reduce((a, b) => (order[b.level] > order[a.level] ? b : a), { level: 'ok', text: 'Koşullar uygun' });
 }
 
-// ANLIK DEĞİŞİM: aynı konumun iki ölçümü arasında listeyi etkileyebilecek bir fark var mı? (sıcaklık 3°, yağış 20 puan, rüzgar 10 km/s, kar)
 export function diffWeather(a, b) {
   if (!a || !b || a.offline || b.offline) return [];
   const out = [];
@@ -153,7 +137,6 @@ export function diffWeather(a, b) {
 
 export const wIcon = (p) => (p.snow ? '❄️' : p.code >= 95 ? '⛈️' : p.rain >= 50 ? '🌧️' : p.wind >= 30 ? '💨' : p.temp >= 28 ? '🔥' : p.rain >= 25 ? '⛅' : '☀️');
 
-// Spora göre uygunluk yorumu: ok / warn / bad
 export function verdict(sportId, p) {
   const bad = (x) => ({ level: 'bad', text: x }), warn = (x) => ({ level: 'warn', text: x }), ok = { level: 'ok', text: 'Koşullar uygun' };
   if (sportId === 'paragliding') {
@@ -172,9 +155,6 @@ export function verdict(sportId, p) {
   return p.rain >= 50 || p.temp <= 3 || p.wind >= 30 ? warn('Soğuk, yağış veya rüzgar: ekipmanı artır') : ok;
 }
 
-// ---------------------------------------------------------------------------------------------
-// ÇEVRİMDIŞI YEDEK (SİMÜLE): sadece internet yokken kullanılır; gerçek veri değildir, uygulama bunu uyarıyla gösterir.
-// ---------------------------------------------------------------------------------------------
 const CITY = { alacati: [14, 40, 30], cesme: [13, 40, 28], bodrum: [13, 40, 20], kas: [14, 40, 14], babadag: [4, 45, 26], geyikbayiri: [12, 40, 12],
   istanbul: [9, 55, 28], bursa: [7, 50, 15], uludag: [-4, 60, 40], izmir: [11, 35, 18], ankara: [1, 30, 14], antalya: [12, 40, 12],
   kayseri: [-1, 25, 16], erciyes: [-9, 35, 38], trabzon: [9, 70, 16], kackar: [-6, 55, 30], mugla: [8, 45, 12], fethiye: [13, 45, 14],

@@ -1,6 +1,3 @@
-// SAĞLIK EŞLEŞTİRME: profilde yazılan hastalık -> spora göre uyarı + zorunlu ilaç/ekipman.
-// sp sırası: [camping, ultra-trail, paragliding, rock-climbing]; seviye: d=tehlikeli, w=dikkat, i=bilgi
-// Bu bir öneri aracıdır, tıbbi tavsiye değildir.
 export const SPORT_IDX = { camping: 0, 'ultra-trail': 1, paragliding: 2, 'rock-climbing': 3 };
 export const norm = (t = '') => t.replace(/İ/g, 'i').toLowerCase()
   .replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ş/g, 's').replace(/ü/g, 'u').trim();
@@ -83,7 +80,7 @@ export const CONDITIONS = [
     ['w', 'Hızlı irtifa değişimi baygınlık yapabilir. Uçuştan önce yemek ye.'],
     ['w', 'Ani kalkışlarda baş dönmesi olur. Yavaş hareket et.']]),
 ];
-export const INTERACTIONS = CONDITIONS.length * 4; // 15 durum x 4 spor = 60
+export const INTERACTIONS = CONDITIONS.length * 4;
 export const SUGGEST = ['Astım', 'Diyabet', 'Kalp', 'Yüksek tansiyon', 'Epilepsi', 'Arı alerjisi', 'Diz sorunu', 'Bel fıtığı'];
 
 const lev = (a, b) => {
@@ -94,9 +91,6 @@ const lev = (a, b) => {
   return d[a.length][b.length];
 };
 
-// Eşleştirme: yazı içinde en uzun takma ad (alias) kazanır; yazım hatası 1 harfe kadar tolere edilir.
-// Takma ad bir KELİMENİN BAŞINDA olmalı. Kısa adlarda (bel, diz, arı...) kelimenin geri kalanı sadece Türkçe ek olabilir:
-// "belim", "dizlerimde", "şekerim" eşleşir; "belirsiz", "dizanteri", "varis" eşleşmez.
 const SUFFIX = /^(l[ae]r)?(im|in|i|um|un|u|imiz|iniz|umuz|unuz|leri|lari)?(d[ae]|t[ae]|d[ae]n|t[ae]n|n[ae]|[ae])?$/;
 const aliasHit = (words, a) => {
   const parts = a.split(' '); const last = parts.pop();
@@ -108,7 +102,6 @@ const aliasHit = (words, a) => {
 export function matchOne(text) {
   const t = norm(text); const words = t.split(/[^a-z0-9]+/).filter(Boolean); let best = null, bestLen = 0;
   CONDITIONS.forEach((c) => c.alias.forEach((a) => {
-    // Birebir eşleşme her zaman yazım-hatası tahmininden önce gelir ("fitik" -> fıstık değil, fıtık).
     const score = aliasHit(words, a) ? 100 + a.length : words.some((w) => w.length >= 5 && a.length >= 5 && lev(w, a) <= 1) ? a.length : 0;
     if (score > bestLen) { best = c; bestLen = score; }
   }));

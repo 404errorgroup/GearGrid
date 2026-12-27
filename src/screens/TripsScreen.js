@@ -10,7 +10,6 @@ import { reminderDate } from '../notify';
 import MonthCalendar from '../components/MonthCalendar';
 import PrecautionCard from '../components/PrecautionCard';
 
-// GEZİLER: liste -> yeni gezi (konum + spor + tarih) -> gezi detayı (tahmin, gezilecek yerler, önlemler, hatırlatıcı)
 export default function TripsScreen({ app }) {
   const { tripView, trips } = app;
   if (tripView.mode === 'new') return <NewTrip app={app} />;

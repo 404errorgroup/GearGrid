@@ -1,6 +1,3 @@
-// ARKA PLAN FOTOĞRAFLARI (1080x1920 dikey, ekranı tamamen kaplar). Spora basınca YALNIZCA o sporun listesinden rastgele biri seçilir.
-// Ana sayfada (spor seçilmeden) tüm listelerden karışık gelir. Adres açılmazsa sıradaki denenir, hepsi bozuksa çizilen sahne gösterilir.
-// Yeni fotoğraf eklemek için ilgili sporun listesine adres ekle. Fotoğrafı yanlış spora denk gelirse adresini diğer listeye taşı.
 export const PHOTOS = {
   camping: [
     'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=1080&h=1920&fit=crop&q=80',

@@ -3,7 +3,6 @@ import { View, Text } from 'react-native';
 import { C, ui, LVL } from '../theme';
 import { airSummary } from '../precautions';
 
-// Sağlık durumu + bölge (endemik) + canlı polen/hava kalitesi önlemleri tek kartta.
 export default function PrecautionCard({ notes, air, title = 'Sağlık ve bölge önlemleri' }) {
   return (
     <View style={ui.card}>

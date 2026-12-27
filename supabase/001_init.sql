@@ -1,6 +1,3 @@
--- GearGrid temel şema: profiles, trips, RLS, tetikleyiciler.
--- Canlı veritabanından dışa aktarıldı. YALNIZCA yeni (boş) bir projede çalıştırın.
-
 create table if not exists public.profiles (
   id uuid not null,
   display_name text,
@@ -54,7 +51,6 @@ create index if not exists trips_user_start_idx on public.trips (user_id, start_
 alter table public.profiles enable row level security;
 alter table public.trips enable row level security;
 
--- Yeni kullanıcıya otomatik profil satırı
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path to '' as $$
 begin
@@ -93,7 +89,6 @@ create policy trips_update_own on public.trips for update to authenticated
 create policy trips_delete_own on public.trips for delete to authenticated
   using (user_id = (select auth.uid()));
 
--- Supabase yeni tablolara otomatik yetki vermeyebilir
 grant select, insert, update, delete on public.trips to authenticated;
 grant select, insert, update on public.profiles to authenticated;
 grant select on public.trips to service_role;

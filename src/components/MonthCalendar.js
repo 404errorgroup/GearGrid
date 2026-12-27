@@ -4,11 +4,9 @@ import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { C } from '../theme';
 import { TR_MONTHS, TR_DAYS_SHORT, iso, todayIso } from '../trips';
 
-// AY TAKVİMİ (ek paket yok). Hem Takvim sekmesinde gezileri göstermek hem de gezi oluştururken tarih seçmek için kullanılır.
-// marks: { 'YYYY-AA-GG': 'active' | 'trip' } · range: [başlangıç, bitiş] seçimi · selected: seçili gün · minDate: öncesi seçilemez
 export default function MonthCalendar({ year, month, onPrev, onNext, marks = {}, range = null, selected = null, minDate = null, onDayPress }) {
   const first = new Date(year, month, 1);
-  const offset = (first.getDay() + 6) % 7; // pazartesi = 0
+  const offset = (first.getDay() + 6) % 7;
   const count = new Date(year, month + 1, 0).getDate();
   const cells = [];
   for (let i = 0; i < offset; i++) cells.push(null);

@@ -1,9 +1,7 @@
 import { SPORTS } from './data';
 
-// KURAL MOTORU: hava koşulu -> ekipman. Yeni kural için RULES'a bir satır eklemek yeterli. item yoksa kural bir uyarı üretir.
 const ALL = ['camping', 'ultra-trail', 'paragliding', 'rock-climbing'];
 const T = (w) => `Sıcaklık ${w.temp}°C`;
-// Gezi tahmininde tek sıcaklık yerine en düşük (tmin) ve en yüksek (tmax) gelir: soğuk kuralı tmin'e, sıcak kuralı tmax'a bakar.
 const lo = (w) => (w.tmin != null ? w.tmin : w.temp), hi = (w) => (w.tmax != null ? w.tmax : w.temp);
 const TLO = (w) => (w.tmin != null ? `En düşük ${w.tmin}°C` : T(w)), THI = (w) => (w.tmax != null ? `En yüksek ${w.tmax}°C` : T(w));
 const RULES = [
@@ -31,7 +29,6 @@ export function buildList(sportId, w, health = []) {
   return { mandatory, meds, warnings };
 }
 
-// Hazır mısın kontrolü + ağırlık hesabı
 export function status(items, packed, limit) {
   const inBag = items.filter((i) => packed[i.id]);
   const weight = inBag.reduce((s, i) => s + i.w, 0);
@@ -39,7 +36,6 @@ export function status(items, packed, limit) {
   return { packedCount: inBag.length, total: items.length, weight, missing, overweight: weight > limit, ready: items.length > 0 && missing.length === 0 };
 }
 
-// Spora göre ağırlık uyarısı: önerilen sınır (limit) ve üst sınır (hard). Örn. 20 kg ile ultra trail koşusu uyarısı.
 export function weightAdvice(sport, weight) {
   if (!sport || weight <= 0) return null;
   const kg = (weight / 1000).toFixed(1);
