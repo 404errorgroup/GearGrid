@@ -445,7 +445,7 @@ function Main() {
     signOut(true);
   };
   const signOut = (forget) => {
-    if (account && account.token) revokeToken(account.token);
+    if (forget === true && account && account.token) revokeToken(account.token); // normal çıkışta Google izni kalır
     const wipe = !!(account && account.type === 'google' && (syncReady || forget === true));
     if (account && account.type === 'google') unregisterPush(supabase).finally(() => signOutSupabase());
     syncRef.current = { sigs: new Map(), known: new Set() };
